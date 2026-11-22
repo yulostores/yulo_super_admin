@@ -76,12 +76,16 @@ export function chargeLines(bill) {
   if (c.serviceChargeAmount) {
     lines.push({
       key: "service",
-      label: `Service charge (${c.serviceChargePercent}%)`,
+      // A fixed ₹ per bill now; older bills carried a % — shown when there is one.
+      label: c.serviceChargePercent ? `Service charge (${c.serviceChargePercent}%)` : "Service charge",
       value: c.serviceChargeAmount,
     });
   }
   if (c.deliveryFee) lines.push({ key: "delivery", label: "Delivery fee", value: c.deliveryFee });
   if (c.platformFee) lines.push({ key: "platform", label: "Platform fee", value: c.platformFee });
+  // Rounding to the rupee (pricing engine, paise) — signed: "+₹0.50" up, "−₹0.30" down.
+  const roundOffPaise = bill?.chargeBreakdown?.roundOff ?? 0;
+  if (roundOffPaise) lines.push({ key: "round_off", label: "Round off", value: roundOffPaise / 100 });
   if (c.tip) lines.push({ key: "tip", label: "Tip", value: c.tip });
 
   return lines;

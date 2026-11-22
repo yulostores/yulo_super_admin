@@ -147,9 +147,11 @@ export function BillCharges({ bill }) {
         <div key={line.key} className="flex justify-between gap-3">
           <span className="text-muted-foreground">{line.label}</span>
           <span className={cn("font-medium", line.tone === "credit" && "text-brand-green")}>
-            {line.tone === "credit"
-              ? `−${formatMoney(Math.abs(line.value))}`
-              : formatMoney(line.value)}
+            {line.key === "round_off"
+              ? `${line.value > 0 ? "+" : "−"}${formatMoney(Math.abs(line.value))}`
+              : line.tone === "credit"
+                ? `−${formatMoney(Math.abs(line.value))}`
+                : formatMoney(line.value)}
           </span>
         </div>
       ))}
