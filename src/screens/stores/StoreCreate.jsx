@@ -172,8 +172,14 @@ export default function StoreCreate() {
     e.preventDefault();
     setError("");
 
-    if (!form.name || !form.ownerName || !form.ownerEmail) {
-      setError("Restaurant name, owner name, and owner email are required.");
+    if (!form.name || !form.ownerName || !form.ownerEmail || !form.ownerPhone) {
+      setError("Restaurant name, owner name, owner email and owner mobile number are required.");
+      return;
+    }
+    // The owner signs in to the restaurant portal with this number.
+    const ownerPhone = form.ownerPhone.replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "");
+    if (!/^[6-9]\d{9}$/.test(ownerPhone)) {
+      setError("Enter a valid 10-digit owner mobile number.");
       return;
     }
 
@@ -223,7 +229,7 @@ export default function StoreCreate() {
       owner: {
         name: form.ownerName,
         email: form.ownerEmail,
-        phone: form.ownerPhone || undefined,
+        phone: ownerPhone,
       },
     };
 
@@ -246,7 +252,8 @@ export default function StoreCreate() {
           <CardContent className="space-y-4 p-6">
             <p className="text-sm">
               <strong>{successInfo.store.name}</strong> was created and a new
-              owner account was set up for <strong>{form.ownerEmail}</strong>.
+              owner account was set up. The owner signs in to the restaurant
+              portal with mobile number <strong>{successInfo.store?.ownerId?.phone ?? form.ownerPhone.replace(/\D/g, "").slice(-10)}</strong>.
             </p>
             <p className="rounded-lg border border-brand-cream bg-brand-cream/20 p-3 text-sm">
               Temporary password: <strong>{successInfo.tempPassword}</strong>
@@ -546,7 +553,8 @@ export default function StoreCreate() {
                 onChange={(e) => setField("ownerEmail", e.target.value)}
               />
               <Field
-                label="Owner Phone"
+                label="Owner Mobile (login)"
+                required
                 type="tel"
                 value={form.ownerPhone}
                 onChange={(e) => setField("ownerPhone", e.target.value)}
