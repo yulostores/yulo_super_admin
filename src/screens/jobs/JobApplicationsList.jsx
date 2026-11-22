@@ -1,0 +1,326 @@
+// Careers portal applications: everyone who applied, newest first — paid or not (an unpaid one
+// is marked "Fee unpaid" and has its own tab).
+// Filters by position, role, status, gender and city; the same filters drive the CSV export.
+
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Download, Search } from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import PaginationBar from "@/components/admin/PaginationBar";
+import { useToast } from "@/components/admin/Toaster";
+import { usePagination } from "@/hooks/admin/usePagination";
+import { useDebouncedValue } from "@/hooks/admin/useDebouncedValue";
+import {
+  useJobApplications,
+  useJobPositions,
+} from "@/hooks/admin/useJobApplications";
+import { adminApi } from "@/api/admin.api";
+import { saveBlob } from "@/lib/download";
+import { cn } from "@/lib/utils";
+import {
+  GENDER_LABEL,
+  JOB_STATUSES,
+  UNPAID_STATUS,
+  calendarDate,
+  jobStatus,
+  salaryRange,
+} from "@/lib/jobApplications";
+import AdminLayout, { formatDate } from "../AdminLayout";
+
+const selectClass =
+  "h-9 rounded-lg border border-input bg-white px-2 text-sm text-foreground";
+
+export default function JobApplicationsList() {
+  const navigate = useNavigate();
+  const toast = useToast();
+  const positions = useJobPositions();
+  const [search, setSearch] = useState("");
+  const [city, setCity] = useState("");
+  const [filters, setFilters] = useState({
+    department: "",
+    role: "",
+    status: "",
+    gender: "",
+  });
+  const [exporting, setExporting] = useState(false);
+  const { page, limit, setPage, setLimit } = usePagination(20);
+  const q = useDebouncedValue(search);
+  const debouncedCity = useDebouncedValue(city);
+
+  const params = {
+    q: q || undefined,
+    city: debouncedCity || undefined,
+    department: filters.department || undefined,
+    role: filters.role || undefined,
+    status: filters.status || undefined,
+    gender: filters.gender || undefined,
+  };
+  const { data, isLoading, error } = useJobApplications({
+    ...params,
+    page,
+    limit,
+  });
+
+  const departments = positions.data?.departments ?? [];
+  const roles =
+    departments.find((d) => d.key === filters.department)?.roles ?? [];
+
+  const setFilter = (key) => (e) => {
+    const value = e.target.value;
+    setFilters((f) => ({
+      ...f,
+      [key]: value,
+      ...(key === "department" ? { role: "" } : null),
+    }));
+    setPage(1);
+  };
+
+  async function exportCsv() {
+    setExporting(true);
+    try {
+      saveBlob(
+        await adminApi.exportJobApplications(params),
+        `job-applications-${new Date().toISOString().slice(0, 10)}.csv`,
+      );
+    } catch (err) {
+      toast.error(err, "Could not export the applications.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  const counts = data?.counts ?? {};
+
+  return (
+    <AdminLayout
+      title="Job Applications"
+      subtitle="Applications from the careers portal. Those who haven't paid the ₹100 form fee yet are marked Fee unpaid."
+      action={
+        <Button
+          variant="outline"
+          onClick={exportCsv}
+          disabled={exporting || !data?.total}
+        >
+          <Download /> {exporting ? "Exporting…" : "Export CSV"}
+        </Button>
+      }
+    >
+      {/* Status tabs with their counts — one click to "everyone shortlisted". */}
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Status">
+        {[{ key: "", label: "All" }, ...JOB_STATUSES, UNPAID_STATUS].map(
+          (s) => {
+            const active = filters.status === s.key;
+            const count = s.key
+              ? counts[s.key]
+              : Object.values(counts).reduce((n, c) => n + c, 0);
+            return (
+              <button
+                key={s.key || "all"}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() =>
+                  setFilter("status")({ target: { value: s.key } })
+                }
+                className={cn(
+                  "rounded-full border px-3 py-1.5 text-sm font-medium transition",
+                  active
+                    ? "border-brand-orange bg-brand-orange text-white"
+                    : "border-brand-cream bg-white text-brand-ink2 hover:bg-brand-cream/40",
+                )}
+              >
+                {s.label}
+                {count != null ? (
+                  <span
+                    className={cn(
+                      "ml-1.5 text-xs",
+                      active ? "text-white/80" : "text-muted-foreground",
+                    )}
+                  >
+                    {count}
+                  </span>
+                ) : null}
+              </button>
+            );
+          },
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative min-w-[240px] flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Search by name, mobile or application no…"
+            className="pl-9"
+          />
+        </div>
+        <select
+          aria-label="Position"
+          value={filters.department}
+          onChange={setFilter("department")}
+          className={selectClass}
+        >
+          <option value="">All positions</option>
+          {departments.map((d) => (
+            <option key={d.key} value={d.key}>
+              {d.label}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Role"
+          value={filters.role}
+          onChange={setFilter("role")}
+          disabled={!filters.department}
+          className={selectClass}
+        >
+          <option value="">All roles</option>
+          {roles.map((r) => (
+            <option key={r.key} value={r.key}>
+              {r.label}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Gender"
+          value={filters.gender}
+          onChange={setFilter("gender")}
+          className={selectClass}
+        >
+          <option value="">Any gender</option>
+          {Object.entries(GENDER_LABEL).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </select>
+        <Input
+          aria-label="City"
+          value={city}
+          onChange={(e) => {
+            setCity(e.target.value);
+            setPage(1);
+          }}
+          placeholder="City"
+          className="w-[140px]"
+        />
+      </div>
+
+      {error ? (
+        <p className="text-sm text-brand-maroon">{error.message}</p>
+      ) : null}
+
+      <Card>
+        <CardContent className="overflow-x-auto p-0">
+          <Table>
+            <TableHeader>
+              <TableRow className="border-brand-cream/60">
+                <TableHead className="pl-6">Applicant</TableHead>
+                <TableHead>Mobile</TableHead>
+                <TableHead>Date of birth / Age</TableHead>
+                <TableHead>City</TableHead>
+                <TableHead>Position / Role</TableHead>
+                <TableHead>Expected salary</TableHead>
+                <TableHead>Applied</TableHead>
+                <TableHead className="pr-6">Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {(data?.applications ?? []).map((a) => {
+                const status = jobStatus(a.status);
+                return (
+                  <TableRow
+                    key={a._id}
+                    className="cursor-pointer"
+                    onClick={() => navigate(`/job-applications/${a._id}`)}
+                  >
+                    <TableCell className="pl-6">
+                      <div className="font-semibold">{a.fullName}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {a.applicationNumber ?? "Not submitted"} ·{" "}
+                        {GENDER_LABEL[a.gender] ?? a.gender}
+                      </div>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground">
+                      {a.phone}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      <div>{calendarDate(a.dateOfBirth)}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {a.age} years
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {a.city}
+                    </TableCell>
+                    <TableCell>
+                      <div className="font-medium">{a.roleLabel}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {a.departmentLabel}
+                      </div>
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground">
+                      {salaryRange(a.expectedSalaryMin, a.expectedSalaryMax)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-muted-foreground">
+                      {formatDate(a.submittedAt ?? a.createdAt)}
+                    </TableCell>
+                    <TableCell className="pr-6">
+                      <Badge variant={status.variant}>{status.label}</Badge>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+              {!isLoading && data?.applications?.length === 0 ? (
+                <TableRow>
+                  <TableCell
+                    colSpan={8}
+                    className="py-10 text-center text-muted-foreground"
+                  >
+                    No applications match your filters.
+                  </TableCell>
+                </TableRow>
+              ) : null}
+              {isLoading ? (
+                <TableRow>
+                  <TableCell
+                    colSpan={8}
+                    className="py-10 text-center text-muted-foreground"
+                  >
+                    Loading…
+                  </TableCell>
+                </TableRow>
+              ) : null}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+      <PaginationBar
+        page={data?.page ?? page}
+        pages={data?.pages}
+        total={data?.total}
+        onPageChange={setPage}
+        itemLabel="applications"
+        pageSize={limit}
+        onPageSizeChange={setLimit}
+      />
+    </AdminLayout>
+  );
+}

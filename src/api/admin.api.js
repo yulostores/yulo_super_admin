@@ -84,6 +84,28 @@ export const adminApi = {
   listBills: (params = {}) => client.get("/admin/bills", { params }),
   getBill: (billId) => client.get(`/admin/bills/${billId}`),
 
+  // ── Job applications (careers portal) ───────────────────────────────
+  listJobApplications: (params = {}) =>
+    client.get("/admin/job-applications", { params }),
+  getJobApplication: (id) => client.get(`/admin/job-applications/${id}`),
+  setJobApplicationStatus: (id, body) =>
+    client.patch(`/admin/job-applications/${id}/status`, body),
+  addJobApplicationNote: (id, text) =>
+    client.post(`/admin/job-applications/${id}/notes`, { text }),
+  // The PDF, streamed through the API (never the storage URL) — shown from an object URL.
+  getJobApplicationResume: (id) =>
+    client
+      .get(`/admin/job-applications/${id}/resume`, { responseType: "blob" })
+      .then((r) => r.data),
+  // The filtered list (every page) as CSV.
+  exportJobApplications: (params = {}) =>
+    client
+      .get("/admin/job-applications/export.csv", {
+        params,
+        responseType: "blob",
+      })
+      .then((r) => r.data),
+
   // ── Customers ────────────────────────────────────────────────────────
   listCustomers: (params = {}) => client.get("/admin/customers", { params }),
   getCustomer: (id) => client.get(`/admin/customers/${id}`),

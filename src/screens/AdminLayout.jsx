@@ -5,6 +5,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import {
   Banknote,
   Bell,
+  Briefcase,
   CalendarCheck,
   ChevronDown,
   CreditCard,
@@ -56,6 +57,8 @@ const NAV = [
   { to: "/payouts", label: "Restaurant Payouts", icon: CreditCard },
   { to: "/delivery-partners", label: "Delivery Partners", icon: Truck },
   { to: "/tickets", label: "Support & Tickets", icon: Headset },
+  // Applications from the careers portal (yulo_careers).
+  { to: "/job-applications", label: "Job Applications", icon: Briefcase },
   // Coupon partners (salons, spas, shops) whose coupons customers get after ordering.
   { group: "Coupons" },
   { to: "/coupons", label: "Coupons", icon: Ticket, exact: true },

@@ -15,6 +15,8 @@ import StoreCreate from "./screens/stores/StoreCreate";
 import StoreDetail from "./screens/stores/StoreDetail";
 import CustomersList from "./screens/customers/CustomersList";
 import CustomerDetail from "./screens/customers/CustomerDetail";
+import JobApplicationsList from "./screens/jobs/JobApplicationsList";
+import JobApplicationDetail from "./screens/jobs/JobApplicationDetail";
 import PartnersList from "./screens/deliveryPartners/PartnersList";
 import PartnerDetail from "./screens/deliveryPartners/PartnerDetail";
 import PartnerCreate from "./screens/deliveryPartners/PartnerCreate";
@@ -148,6 +150,24 @@ export default function App() {
         element={
           <AdminRoute>
             <CustomerDetail />
+          </AdminRoute>
+        }
+      />
+
+      {/* Careers portal applications. */}
+      <Route
+        path="/job-applications"
+        element={
+          <AdminRoute>
+            <JobApplicationsList />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/job-applications/:id"
+        element={
+          <AdminRoute>
+            <JobApplicationDetail />
           </AdminRoute>
         }
       />

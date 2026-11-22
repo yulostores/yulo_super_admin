@@ -65,6 +65,8 @@ const STRAY_KIND_LABEL = {
   bill_total_changed: "Bill changed while paying",
   refused_payment: "Refused payment (wrong amount)",
   dine_in_round_cancelled: "Round cancelled after the bill was paid",
+  job_application_payment_refused: "Job application fee refused (wrong amount)",
+  job_application_duplicate_payment: "Job application fee paid twice",
 };
 
 const CAUSE_LABEL = {
@@ -87,7 +89,11 @@ function reference(r) {
   if (r.source === "stray_payment")
     return {
       text: r.razorpayPaymentId ?? shortId(r._id),
-      to: r.billId ? `/bills/${r.billId}` : null,
+      to: r.billId
+        ? `/bills/${r.billId}`
+        : r.jobApplicationId
+          ? `/job-applications/${r.jobApplicationId}`
+          : null,
     };
   return { text: `Order ${shortId(r._id)}`, to: null };
 }

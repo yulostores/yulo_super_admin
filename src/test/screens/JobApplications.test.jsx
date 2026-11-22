@@ -1,0 +1,174 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { mockMutation, renderScreen } from "../utils";
+
+const m = vi.hoisted(() => ({}));
+
+vi.mock("@/screens/AdminLayout", async () => {
+  const format = await import("@/lib/format");
+  const { FakeLayout } = await import("../utils");
+  return { default: FakeLayout, ...format };
+});
+vi.mock("@/hooks/admin/useJobApplications", () => ({
+  useJobPositions: () => ({ data: m.positions }),
+  useJobApplications: (params) => {
+    m.listParams = params;
+    return { data: m.list, isLoading: false, error: null };
+  },
+  useJobApplication: () => ({ data: m.app, isLoading: false, error: null }),
+  useSetJobApplicationStatus: () => m.setStatus,
+  useAddJobApplicationNote: () => m.addNote,
+}));
+
+import JobApplicationsList from "@/screens/jobs/JobApplicationsList";
+import JobApplicationDetail from "@/screens/jobs/JobApplicationDetail";
+
+const row = {
+  _id: "a1",
+  applicationNumber: "YJ-000001",
+  fullName: "Asha Verma",
+  phone: "9876543210",
+  dateOfBirth: "2000-11-23",
+  age: 25,
+  gender: "female",
+  city: "Indore",
+  department: "social_media",
+  role: "influencer",
+  departmentLabel: "Social Media",
+  roleLabel: "Influencer",
+  expectedSalaryMin: 15000,
+  expectedSalaryMax: 25000,
+  hasResume: true,
+  status: "new",
+  paid: true,
+  submittedAt: "2026-11-22T04:30:00.000Z",
+};
+
+beforeEach(() => {
+  m.positions = {
+    departments: [
+      {
+        key: "social_media",
+        label: "Social Media",
+        roles: [{ key: "influencer", label: "Influencer" }],
+      },
+      { key: "sales", label: "Sales", roles: [] },
+    ],
+  };
+  m.list = {
+    applications: [row],
+    total: 1,
+    page: 1,
+    pages: 1,
+    counts: {
+      pending_payment: 2,
+      new: 1,
+      shortlisted: 0,
+      interview: 0,
+      hired: 0,
+      rejected: 0,
+    },
+  };
+  m.app = {
+    ...row,
+    alternatePhone: null,
+    currentSalary: null,
+    availableFrom: "2026-12-01",
+    educationLabel: "Graduate",
+    experienceYears: 2,
+    experience: "Reels",
+    resume: { name: "asha.pdf", mimeType: "application/pdf" },
+    notes: [],
+    statusChangedAt: null,
+    payment: {
+      amountPaise: 10000,
+      status: "paid",
+      razorpayPaymentId: "pay_1",
+      paidAt: "2026-11-22T04:30:00.000Z",
+    },
+  };
+  m.setStatus = mockMutation();
+  m.addNote = mockMutation();
+});
+
+describe("Job applications list", () => {
+  it("shows the date of birth with the age, the role and the salary range", () => {
+    renderScreen(<JobApplicationsList />);
+    const r = screen.getByText("Asha Verma").closest("tr");
+    within(r).getByText("23 Nov 2000");
+    within(r).getByText("25 years");
+    within(r).getByText("Influencer");
+    within(r).getByText("₹15,000 – ₹25,000");
+    within(r).getByText("New");
+  });
+
+  it("lists unpaid applications by default, with their own tab and count", () => {
+    renderScreen(<JobApplicationsList />);
+    expect(m.listParams.status).toBeUndefined();
+    expect(screen.getByRole("tab", { name: /All/ })).toHaveTextContent("3");
+    expect(screen.getByRole("tab", { name: /Fee unpaid/ })).toHaveTextContent(
+      "2",
+    );
+    expect(screen.queryByLabelText("Include unpaid")).not.toBeInTheDocument();
+  });
+
+  it("filters by status tab and by position", async () => {
+    const user = userEvent.setup();
+    renderScreen(<JobApplicationsList />);
+    await user.click(screen.getByRole("tab", { name: /Shortlisted/ }));
+    expect(m.listParams.status).toBe("shortlisted");
+    await user.click(screen.getByRole("tab", { name: /Fee unpaid/ }));
+    expect(m.listParams.status).toBe("pending_payment");
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Position" }),
+      "social_media",
+    );
+    expect(m.listParams.department).toBe("social_media");
+    expect(m.listParams.page).toBe(1);
+  });
+});
+
+describe("Job application detail", () => {
+  const renderDetail = () =>
+    renderScreen(<JobApplicationDetail />, {
+      path: "/job-applications/:id",
+      route: "/job-applications/a1",
+    });
+
+  it("shows the age next to the date of birth", () => {
+    renderDetail();
+    screen.getByText("Age 25");
+    screen.getByText("23 Nov 2000", { exact: false });
+  });
+
+  it("moves the application to shortlisted with a note", async () => {
+    const user = userEvent.setup();
+    renderDetail();
+    await user.click(screen.getByRole("button", { name: "Shortlisted" }));
+    await user.type(
+      screen.getByPlaceholderText("Note with this change (optional)"),
+      "Strong portfolio",
+    );
+    await user.click(screen.getByRole("button", { name: "Update status" }));
+    expect(m.setStatus.mutateAsync).toHaveBeenCalledWith({
+      status: "shortlisted",
+      note: "Strong portfolio",
+    });
+  });
+
+  it("an unpaid application cannot be moved along", () => {
+    m.app = {
+      ...m.app,
+      status: "pending_payment",
+      applicationNumber: null,
+      payment: { amountPaise: 10000, status: "pending" },
+    };
+    renderDetail();
+    expect(
+      screen.queryByRole("button", { name: "Update status" }),
+    ).not.toBeInTheDocument();
+    screen.getByText(/hasn.t paid the form fee/);
+  });
+});
