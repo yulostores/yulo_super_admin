@@ -9,6 +9,19 @@ export const adminApi = {
   // direction ("in" | "out"), kind, q, page, limit.
   getTransactions: (params = {}) => client.get("/admin/transactions", { params }),
   getTransactionsSummary: () => client.get("/admin/transactions/summary"),
+  // Paying restaurants any day, in full or in part (/admin/finance/restaurant-payouts/*).
+  getRestaurantBalances: (params = {}) => client.get("/admin/finance/restaurant-payouts/balances", { params }),
+  getRestaurantBalance: (restaurantId) => client.get(`/admin/finance/restaurant-payouts/balances/${restaurantId}`),
+  payRestaurant: (restaurantId, body) => client.post(`/admin/finance/restaurant-payouts/balances/${restaurantId}/pay`, body),
+  getRestaurantPayments: (params = {}) => client.get("/admin/finance/restaurant-payouts/payments", { params }),
+  getDailyPayoutReport: (params = {}) => client.get("/admin/finance/restaurant-payouts/daily", { params }),
+  exportDailyPayoutReport: (params = {}) =>
+    client
+      .get("/admin/finance/restaurant-payouts/daily/export.xlsx", { params, responseType: "blob" })
+      .then((r) => ({
+        blob: r.data,
+        filename: /filename="?([^";]+)"?/i.exec(r.headers?.["content-disposition"] ?? "")?.[1] ?? null,
+      })),
   // → { blob, filename } (the server names the file).
   exportTransactions: (params = {}) =>
     client

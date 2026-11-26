@@ -38,6 +38,7 @@ import {
   TableRow,
 } from "./ui";
 import { useToast } from "@/components/admin/Toaster";
+import { BalancesTab, DailyReportTab, PaymentsMadeTab } from "./AnytimeTabs";
 import { adminApi } from "@/api/admin.api";
 import { usePagination } from "@/hooks/admin/usePagination";
 import { usePaymentIssueCounts } from "@/hooks/admin/usePaymentIssues";
@@ -879,12 +880,13 @@ function BankRequestsTab() {
 }
 
 // Live is the landing tab: the week's orders as they happen; statements are on Weekly batch.
-const TABS = ["live", "weekly", "clearance", "history", "bank"];
+// Restaurants are paid any day (Balances & pay); the weekly tabs remain only for old statements.
+const TABS = ["balances", "daily", "payments", "history", "bank"];
 
 export default function PayoutsPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const tab = TABS.includes(params.get("tab")) ? params.get("tab") : "live";
+  const tab = TABS.includes(params.get("tab")) ? params.get("tab") : "balances";
   const weekStart = params.get("week") ?? undefined;
   const weekly = usePayoutsWeekly(weekStart);
   const { data: issueCounts } = usePaymentIssueCounts();
@@ -908,15 +910,10 @@ export default function PayoutsPage() {
   };
 
   const tabs = [
-    { key: "live", label: "Live · this week", to: "/payouts" },
-    { key: "weekly", label: "Weekly batch", to: "/payouts?tab=weekly" },
-    {
-      key: "clearance",
-      label: "Clearance queue",
-      count: counts?.clearanceQueue,
-      to: "/payouts?tab=clearance",
-    },
-    { key: "history", label: "Payout history", to: "/payouts?tab=history" },
+    { key: "balances", label: "Balances & pay", to: "/payouts" },
+    { key: "daily", label: "Daily report", to: "/payouts?tab=daily" },
+    { key: "payments", label: "Payments made", to: "/payouts?tab=payments" },
+    { key: "history", label: "Old weekly statements", to: "/payouts?tab=history" },
     {
       key: "bank",
       label: "Bank requests",
@@ -992,7 +989,7 @@ export default function PayoutsPage() {
         </>
       ) : null}
       {/* Generate week defaults to the week on screen (Weekly batch), else last week. */}
-      <MoreMenu weekStart={tab === "weekly" ? weekly.data?.periodStart : undefined} />
+      {/* No weekly generation any more — restaurants are paid from Balances & pay. */}
     </div>
   );
 
@@ -1000,14 +997,17 @@ export default function PayoutsPage() {
     <AdminLayout
       title="Payouts"
       subtitle={
-        tab === "history" || tab === "bank"
-          ? "Manually release each restaurant's weekly payout. Owners see every status change."
-          : undefined
+        tab === "history"
+          ? "Weekly statements from before restaurants were paid any day. New payments are made from Balances & pay."
+          : "Pay any restaurant any day — its full balance or part of it. Owners see every payment and a daily report."
       }
       action={action}
       mainClassName="pay-scope gap-6"
     >
       <PayoutTabs tabs={tabs} active={tab} />
+      {tab === "balances" ? <BalancesTab /> : null}
+      {tab === "daily" ? <DailyReportTab /> : null}
+      {tab === "payments" ? <PaymentsMadeTab /> : null}
       {tab === "live" ? <LiveTab /> : null}
       {tab === "weekly" ? (
         <WeeklyTab
