@@ -60,7 +60,7 @@ export default function Complimentary() {
     <AdminLayout
       title="Complimentary coupons"
       breadcrumb="Coupons"
-      subtitle="Reserved for the Yulo team — 5 with every plan"
+      subtitle="5 with every plan — assign one to a mobile number and it appears in that customer's Yulo app, ready to redeem at the shop"
     >
       <Card>
         <CardContent className="grid gap-3 p-4 sm:grid-cols-3">
@@ -224,7 +224,7 @@ function AssignForm({ coupon, onDone }) {
   async function submit(e) {
     e.preventDefault();
     const found = {};
-    if (f.name.trim().length < 2) found.name = "Enter the team member's name";
+    if (f.name.trim().length < 2) found.name = "Enter the person's name";
     const phone = toPhoneDigits(f.phone);
     if (!/^[6-9]\d{9}$/.test(phone))
       found.phone = "Enter a 10-digit mobile number";
@@ -236,7 +236,9 @@ function AssignForm({ coupon, onDone }) {
         phone,
         ...(f.note.trim() ? { note: f.note.trim() } : {}),
       });
-      toast.success(`${coupon.code} assigned to ${f.name.trim()}`);
+      toast.success(
+        `${coupon.code} assigned to ${f.name.trim()} — it's now in their Yulo app and the shop can redeem it`,
+      );
       onDone();
     } catch (err) {
       toast.error(err, "Could not assign the coupon.");
@@ -251,7 +253,7 @@ function AssignForm({ coupon, onDone }) {
       aria-label={`Assign ${coupon.code}`}
     >
       <div>
-        <Label htmlFor={`as-name-${coupon.id}`}>Team member</Label>
+        <Label htmlFor={`as-name-${coupon.id}`}>Name</Label>
         <Input
           id={`as-name-${coupon.id}`}
           className="mt-1 w-48"
@@ -288,6 +290,11 @@ function AssignForm({ coupon, onDone }) {
       <Button type="submit" size="sm" disabled={assign.isPending}>
         Save
       </Button>
+      <p className="basis-full text-xs text-muted-foreground">
+        The coupon goes to the Yulo customer account with this mobile number (one is created if
+        there isn&apos;t one). It shows in their app under My coupons, and the shop can redeem it
+        at the counter.
+      </p>
       <Button type="button" size="sm" variant="ghost" onClick={onDone}>
         Cancel
       </Button>

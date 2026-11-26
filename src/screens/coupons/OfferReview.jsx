@@ -14,6 +14,21 @@ import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import AdminLayout from "../AdminLayout";
 
+// Who an offer is for (CouponOffer targetGender / ageMin / ageMax).
+export function audienceLabel(o) {
+  const who = { female: "Women", male: "Men" }[o.targetGender] ?? "Everyone";
+  const { ageMin: min, ageMax: max } = o;
+  const ages =
+    min != null && max != null
+      ? `aged ${min}–${max}`
+      : min != null
+        ? `aged ${min}+`
+        : max != null
+          ? `aged up to ${max}`
+          : "any age";
+  return `${who}, ${ages}`;
+}
+
 const TABS = ["pending_review", "approved", "paused", "rejected", "draft"];
 
 /**
@@ -123,6 +138,10 @@ export default function OfferReview() {
                       {OFFER_STATUS[o.status]?.label ?? o.status}
                     </Badge>
                   </div>
+                  <p className="text-sm">
+                    <span className="font-semibold">For:</span>{" "}
+                    {audienceLabel(o)}
+                  </p>
                   {o.terms ? (
                     <p className="whitespace-pre-wrap rounded-lg bg-brand-cream/30 p-3 text-sm">
                       {o.terms}

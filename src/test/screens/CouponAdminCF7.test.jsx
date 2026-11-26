@@ -639,8 +639,8 @@ describe("Complimentary", () => {
     await user.click(within(row).getByRole("button", { name: "Assign" }));
     const form = within(row).getByRole("form", { name: "Assign CMPA234567" });
     await user.click(within(form).getByRole("button", { name: "Save" }));
-    expect(within(form).getByText("Enter the team member's name")).toBeTruthy();
-    await user.type(within(form).getByLabelText("Team member"), "Imran Ali");
+    expect(within(form).getByText("Enter the person's name")).toBeTruthy();
+    await user.type(within(form).getByLabelText("Name"), "Imran Ali");
     await user.type(within(form).getByLabelText("Mobile"), "99000 00003");
     await user.click(within(form).getByRole("button", { name: "Save" }));
     expect(couponsApi.assignComplimentary).toHaveBeenCalledWith("cc1", {
@@ -655,7 +655,7 @@ describe("Complimentary", () => {
     await user.click(
       within(assigned).getByRole("button", { name: "Reassign" }),
     );
-    expect(within(assigned).getByLabelText("Team member").value).toBe(
+    expect(within(assigned).getByLabelText("Name").value).toBe(
       "Sana Khan",
     );
   });
