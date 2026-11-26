@@ -20,6 +20,7 @@ import {
   IndianRupee,
   Moon,
   Radio,
+  ShoppingBag,
   Store,
   Ticket,
   TrendingUp,
@@ -141,9 +142,10 @@ function StatCard({
   breakdown,
   viewLabel,
   onView,
+  className = "",
 }) {
   return (
-    <Card className="flex h-full flex-col">
+    <Card className={`flex h-full flex-col ${className}`}>
       <CardContent className="flex flex-1 flex-col p-4">
         <div className="flex items-center gap-2.5">
           <span
@@ -266,11 +268,12 @@ export default function AdminDashboard() {
       {overviewLoading ? (
         <p className="text-sm text-muted-foreground">Loading platform stats…</p>
       ) : (
-        <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <section className="grid grid-cols-2 gap-4 lg:grid-cols-6 2xl:grid-cols-5">
           <StatCard
             icon={Store}
             iconClass="bg-brand-orange2 text-white"
             label="Total Stores"
+            className="lg:col-span-2 2xl:col-span-1"
             value={formatNumber(
               (overview?.stores?.pending ?? 0) +
                 (overview?.stores?.active ?? 0) +
@@ -303,9 +306,44 @@ export default function AdminDashboard() {
             onView={() => navigate("/stores")}
           />
           <StatCard
+            icon={ShoppingBag}
+            iconClass="bg-brand-green text-white"
+            label="Total Sellers"
+            className="lg:col-span-2 2xl:col-span-1"
+            value={formatNumber(
+              (overview?.sellers?.pending ?? 0) +
+                (overview?.sellers?.active ?? 0) +
+                (overview?.sellers?.suspended ?? 0) +
+                (overview?.sellers?.rejected ?? 0),
+            )}
+            breakdown={[
+              {
+                label: "Active",
+                value: formatNumber(overview?.sellers?.active),
+                dot: "bg-brand-green",
+              },
+              {
+                label: "Pending",
+                value: formatNumber(overview?.sellers?.pending),
+                dot: "bg-brand-orange",
+              },
+              {
+                label: "Inactive",
+                value: formatNumber(
+                  (overview?.sellers?.suspended ?? 0) +
+                    (overview?.sellers?.rejected ?? 0),
+                ),
+                dot: "bg-brand-neutral",
+              },
+            ]}
+            viewLabel="View all sellers"
+            onView={() => navigate("/sellers")}
+          />
+          <StatCard
             icon={Ticket}
             iconClass="bg-brand-saffron text-white"
             label="Tickets Raised"
+            className="lg:col-span-2 2xl:col-span-1"
             value={formatNumber(
               (overview?.tickets?.open ?? 0) +
                 (overview?.tickets?.in_progress ?? 0) +
@@ -331,6 +369,7 @@ export default function AdminDashboard() {
             icon={Users}
             iconClass="bg-brand-blue2 text-white"
             label="Total Customers"
+            className="lg:col-span-3 2xl:col-span-1"
             value={formatNumber(overview?.customers)}
             viewLabel="View customer report"
             onView={() => navigate("/customers")}
@@ -339,6 +378,7 @@ export default function AdminDashboard() {
             icon={IndianRupee}
             iconClass="bg-brand-teal text-white"
             label="Total Revenue"
+            className="col-span-2 lg:col-span-3 2xl:col-span-1"
             value={formatPrice(overview?.revenue?.total)}
             breakdown={[
               {
