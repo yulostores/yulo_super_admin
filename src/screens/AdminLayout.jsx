@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
+  ArrowLeftRight,
   Banknote,
   Bell,
   Briefcase,
@@ -49,6 +50,8 @@ const NAV = [
   { to: "/finance", label: "Financial Analytics", icon: TrendingUp },
   // Every order with its money split, and the week's payouts to restaurants and riders.
   { to: "/money", label: "Orders & Money", icon: Banknote },
+  // Every payment in and out, from every source, as one ledger.
+  { to: "/transactions", label: "Transactions", icon: ArrowLeftRight },
   { to: "/weekly-report", label: "Weekly Report", icon: CalendarCheck },
   // The receipts behind the revenue figures on the finance screens.
   { to: "/bills", label: "Bills", icon: ReceiptText },

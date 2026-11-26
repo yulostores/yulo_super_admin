@@ -5,6 +5,19 @@ import client from "./client";
 export const adminApi = {
   // ── Dashboard & Reports ──────────────────────────────────────────────
   getDashboard: () => client.get("/admin/dashboard"),
+  // Every payment in and out (GET /admin/transactions…). params: from, to (YYYY-MM-DD, IST),
+  // direction ("in" | "out"), kind, q, page, limit.
+  getTransactions: (params = {}) => client.get("/admin/transactions", { params }),
+  getTransactionsSummary: () => client.get("/admin/transactions/summary"),
+  // → { blob, filename } (the server names the file).
+  exportTransactions: (params = {}) =>
+    client
+      .get("/admin/transactions/export.xlsx", { params, responseType: "blob" })
+      .then((r) => ({
+        blob: r.data,
+        filename:
+          /filename="?([^";]+)"?/i.exec(r.headers?.["content-disposition"] ?? "")?.[1] ?? null,
+      })),
   getRevenueOverview: (range = "month") =>
     client.get("/admin/dashboard/revenue-overview", { params: { range } }),
   getTopStores: (limit = 10) =>

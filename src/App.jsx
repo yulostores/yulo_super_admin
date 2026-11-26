@@ -7,6 +7,7 @@ import FinancialAnalytics from "./screens/finance/FinancialAnalytics";
 import FinanceSettings from "./screens/finance/FinanceSettings";
 import Refunds from "./screens/finance/Refunds";
 import OrdersMoney from "./screens/money/OrdersMoney";
+import Transactions from "./screens/transactions/Transactions";
 import WeeklyReport from "./screens/money/WeeklyReport";
 import BillsList from "./screens/bills/BillsList";
 import BillDetail from "./screens/bills/BillDetail";
@@ -109,6 +110,14 @@ export default function App() {
         element={
           <AdminRoute>
             <OrdersMoney />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/transactions"
+        element={
+          <AdminRoute>
+            <Transactions />
           </AdminRoute>
         }
       />

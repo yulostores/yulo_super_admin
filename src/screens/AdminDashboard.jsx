@@ -55,6 +55,7 @@ import {
   swatchFor,
 } from "@/lib/palette";
 import { formatHour, initials } from "@/lib/format";
+import TransactionsCard from "@/components/admin/TransactionsCard";
 import AdminLayout, { formatNumber, formatPrice } from "./AdminLayout";
 
 const RANGES = [
@@ -397,6 +398,9 @@ export default function AdminDashboard() {
           />
         </section>
       )}
+
+      {/* Every payment in and out */}
+      <TransactionsCard />
 
       {/* Revenue chart */}
       <Card>
