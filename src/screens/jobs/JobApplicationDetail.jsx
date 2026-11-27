@@ -3,7 +3,7 @@
 // team's status and notes.
 
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { Download, FileText, Loader2, Phone, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +11,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/admin/Toaster";
+import { FollowUpCard } from "@/components/admin/ApplicationFollowUp";
+import { useConfirm } from "@/components/admin/useConfirm";
+import { useApplicationFollowUp } from "@/hooks/admin/useApplicationFollowUp";
 import {
   useAddJobApplicationNote,
   useJobApplication,
@@ -123,6 +126,9 @@ function ResumeViewer({ id, resume, onClose }) {
 export default function JobApplicationDetail() {
   const { id } = useParams();
   const toast = useToast();
+  const navigate = useNavigate();
+  const followUp = useApplicationFollowUp("job-applications");
+  const confirm = useConfirm();
   const { data: app, isLoading, error } = useJobApplication(id);
   const setStatus = useSetJobApplicationStatus(id);
   const addNote = useAddJobApplicationNote(id);
@@ -306,6 +312,22 @@ export default function JobApplicationDetail() {
         <div className="flex flex-col gap-6">
           <Card>
             <CardHeader className="pb-2">
+              <h2 className="font-semibold">Follow-up</h2>
+            </CardHeader>
+            <CardContent>
+              <FollowUpCard
+                app={app}
+                followUp={followUp}
+                toast={toast}
+                confirm={confirm}
+                name={`${app.fullName}'s application`}
+                onDeleted={() => navigate("/job-applications")}
+              />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-2">
               <h2 className="font-semibold">Hiring status</h2>
             </CardHeader>
             <CardContent>
@@ -437,6 +459,7 @@ export default function JobApplicationDetail() {
         </div>
       </div>
 
+      {confirm.dialog}
       {viewing && app.resume ? (
         <ResumeViewer
           id={id}

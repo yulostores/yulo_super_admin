@@ -18,9 +18,13 @@ import { useDebouncedValue } from "@/hooks/admin/useDebouncedValue";
 import { usePartnerApplications } from "@/hooks/admin/usePartnerApplications";
 import { adminApi } from "@/api/admin.api";
 import { saveBlob } from "@/lib/download";
+import { CallButton, DeleteButton, FollowUpFilters, InterestToggle } from "@/components/admin/ApplicationFollowUp";
+import { useConfirm } from "@/components/admin/useConfirm";
+import { useApplicationFollowUp } from "@/hooks/admin/useApplicationFollowUp";
+import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { PARTNER_STATUSES, UNPAID_STATUS, partnerStatus } from "@/lib/jobApplications";
-import AdminLayout, { formatDate } from "../AdminLayout";
+import AdminLayout from "../AdminLayout";
 
 const selectClass = "h-9 rounded-lg border border-input bg-white px-2 text-sm text-foreground";
 
@@ -31,6 +35,18 @@ export default function SellerApplicationsList() {
   const [city, setCity] = useState("");
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState("");
+  const [follow, setFollow] = useState({ called: "", interest: "" });
+  const followUp = useApplicationFollowUp("partner-applications");
+  const confirm = useConfirm();
+  const askDelete = (a) =>
+    confirm.ask({
+      title: `Delete ${a.businessName}'s application?`,
+      description: "This entry hasn't paid the ₹100 form fee. It will be removed from this list. If they pay later anyway, it comes back as a paid application.",
+      confirmLabel: "Delete",
+      tone: "danger",
+      onConfirm: () =>
+        followUp.remove.mutateAsync({ id: a._id }, { onSuccess: () => toast.success("Application deleted."), onError: (err) => toast.error(err, "Could not delete.") }),
+    });
   const [exporting, setExporting] = useState(false);
   const { page, limit, setPage, setLimit } = usePagination(20);
   const q = useDebouncedValue(search);
@@ -41,6 +57,8 @@ export default function SellerApplicationsList() {
     city: debouncedCity || undefined,
     category: category || undefined,
     status: status || undefined,
+    called: follow.called || undefined,
+    interest: follow.interest || undefined,
   };
   const { data, isLoading, error } = usePartnerApplications({ ...params, page, limit });
   const counts = data?.counts ?? {};
@@ -131,6 +149,14 @@ export default function SellerApplicationsList() {
           placeholder="City"
           className="w-[140px]"
         />
+        <FollowUpFilters
+          called={follow.called}
+          interest={follow.interest}
+          onChange={(key, value) => {
+            setFollow((f) => ({ ...f, [key]: value }));
+            setPage(1);
+          }}
+        />
       </div>
 
       {error ? <p className="text-sm text-brand-maroon">{error.message}</p> : null}
@@ -147,7 +173,8 @@ export default function SellerApplicationsList() {
                 <TableHead>Employees</TableHead>
                 <TableHead>GST</TableHead>
                 <TableHead>Applied</TableHead>
-                <TableHead className="pr-6">Status</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="pr-6">Follow-up</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -167,23 +194,40 @@ export default function SellerApplicationsList() {
                     </TableCell>
                     <TableCell className="text-muted-foreground">{a.employees}</TableCell>
                     <TableCell className="text-muted-foreground">{a.hasGst ? "Yes" : "No"}</TableCell>
-                    <TableCell className="whitespace-nowrap text-muted-foreground">{formatDate(a.submittedAt ?? a.createdAt)}</TableCell>
-                    <TableCell className="pr-6">
+                    <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(a.submittedAt ?? a.createdAt)}</TableCell>
+                    <TableCell>
                       <Badge variant={s.variant}>{s.label}</Badge>
+                    </TableCell>
+                    <TableCell className="pr-6" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <CallButton
+                          phone={a.phone}
+                          called={a.called}
+                          calledAt={a.calledAt}
+                          busy={followUp.call.isPending && followUp.call.variables?.id === a._id}
+                          onCall={() => followUp.call.mutate({ id: a._id }, { onError: (err) => toast.error(err, "Could not mark as called.") })}
+                        />
+                        <InterestToggle
+                          value={a.interest}
+                          busy={followUp.interest.isPending && followUp.interest.variables?.id === a._id}
+                          onChange={(interest) => followUp.interest.mutate({ id: a._id, interest }, { onError: (err) => toast.error(err, "Could not save.") })}
+                        />
+                        {!a.paid ? <DeleteButton label={`Delete ${a.businessName}'s application`} onDelete={() => askDelete(a)} /> : null}
+                      </div>
                     </TableCell>
                   </TableRow>
                 );
               })}
               {!isLoading && data?.applications?.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="py-10 text-center text-muted-foreground">
+                  <TableCell colSpan={9} className="py-10 text-center text-muted-foreground">
                     No applications match your filters.
                   </TableCell>
                 </TableRow>
               ) : null}
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="py-10 text-center text-muted-foreground">
+                  <TableCell colSpan={9} className="py-10 text-center text-muted-foreground">
                     Loading…
                   </TableCell>
                 </TableRow>
@@ -192,6 +236,7 @@ export default function SellerApplicationsList() {
           </Table>
         </CardContent>
       </Card>
+      {confirm.dialog}
       <PaginationBar
         page={data?.page ?? page}
         pages={data?.pages}

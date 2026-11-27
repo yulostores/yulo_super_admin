@@ -22,6 +22,10 @@ vi.mock("@/hooks/admin/useJobApplications", () => ({
   useAddJobApplicationNote: () => m.addNote,
 }));
 
+vi.mock("@/hooks/admin/useApplicationFollowUp", () => ({
+  useApplicationFollowUp: () => m.followUp,
+}));
+
 import JobApplicationsList from "@/screens/jobs/JobApplicationsList";
 import JobApplicationDetail from "@/screens/jobs/JobApplicationDetail";
 
@@ -91,6 +95,7 @@ beforeEach(() => {
   };
   m.setStatus = mockMutation();
   m.addNote = mockMutation();
+  m.followUp = { call: mockMutation(), interest: mockMutation(), remove: mockMutation() };
 });
 
 describe("Job applications list", () => {
@@ -172,3 +177,63 @@ describe("Job application detail", () => {
     screen.getByText(/hasn.t paid the form fee/);
   });
 });
+
+describe("Follow-up: call, interest, delete, filters, time", () => {
+  it("Call marks the entry called; a called one is green", async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderScreen(<JobApplicationsList />);
+    const r = screen.getByText("Asha Verma").closest("tr");
+    const call = within(r).getByRole("link", { name: "Call 9876543210" });
+    expect(call).toHaveAttribute("href", "tel:+919876543210");
+    call.addEventListener("click", (e) => e.preventDefault());
+    await user.click(call);
+    expect(m.followUp.call.mutate.mock.calls[0][0]).toEqual({ id: "a1" });
+    unmount();
+
+    m.list.applications = [{ ...row, called: true, calledAt: "2026-11-28T05:00:00.000Z" }];
+    renderScreen(<JobApplicationsList />);
+    const done = screen.getByRole("link", { name: /Called 9876543210/ });
+    expect(done.className).toMatch(/bg-emerald-600/);
+  });
+
+  it("interested / not interested, and tapping the chosen one clears it", async () => {
+    const user = userEvent.setup();
+    m.list.applications = [{ ...row, interest: "interested" }];
+    renderScreen(<JobApplicationsList />);
+    const r = screen.getByText("Asha Verma").closest("tr");
+    const yes = within(r).getByRole("button", { name: "Interested" });
+    expect(yes).toHaveAttribute("aria-pressed", "true");
+    expect(yes.className).toMatch(/bg-blue-600/);
+    await user.click(within(r).getByRole("button", { name: "Not interested" }));
+    expect(m.followUp.interest.mutate.mock.calls[0][0]).toEqual({ id: "a1", interest: "not_interested" });
+    await user.click(yes);
+    expect(m.followUp.interest.mutate.mock.calls[1][0]).toEqual({ id: "a1", interest: null });
+  });
+
+  it("filters by called and by interest", async () => {
+    const user = userEvent.setup();
+    renderScreen(<JobApplicationsList />);
+    await user.selectOptions(screen.getByRole("combobox", { name: "Called" }), "no");
+    expect(m.listParams.called).toBe("no");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Interest" }), "not_interested");
+    expect(m.listParams.interest).toBe("not_interested");
+  });
+
+  it("only an unpaid entry has a delete button, and it asks first", async () => {
+    const user = userEvent.setup();
+    m.list.applications = [row, { ...row, _id: "a2", fullName: "Ravi Unpaid", paid: false, status: "pending_payment", applicationNumber: null }];
+    renderScreen(<JobApplicationsList />);
+    expect(within(screen.getByText("Asha Verma").closest("tr")).queryByRole("button", { name: /Delete/ })).not.toBeInTheDocument();
+    await user.click(within(screen.getByText("Ravi Unpaid").closest("tr")).getByRole("button", { name: /Delete Ravi Unpaid/ }));
+    expect(m.followUp.remove.mutateAsync).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    expect(m.followUp.remove.mutateAsync.mock.calls[0][0]).toEqual({ id: "a2" });
+  });
+
+  it("shows the time along with the date", () => {
+    renderScreen(<JobApplicationsList />);
+    const r = screen.getByText("Asha Verma").closest("tr");
+    within(r).getByText(/22 Nov 2026,? .*(am|pm|AM|PM)/);
+  });
+});
+

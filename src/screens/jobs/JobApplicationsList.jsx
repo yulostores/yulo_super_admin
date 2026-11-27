@@ -28,6 +28,10 @@ import {
 } from "@/hooks/admin/useJobApplications";
 import { adminApi } from "@/api/admin.api";
 import { saveBlob } from "@/lib/download";
+import { CallButton, DeleteButton, FollowUpFilters, InterestToggle } from "@/components/admin/ApplicationFollowUp";
+import { useConfirm } from "@/components/admin/useConfirm";
+import { useApplicationFollowUp } from "@/hooks/admin/useApplicationFollowUp";
+import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import {
   GENDER_LABEL,
@@ -37,7 +41,7 @@ import {
   jobStatus,
   salaryRange,
 } from "@/lib/jobApplications";
-import AdminLayout, { formatDate } from "../AdminLayout";
+import AdminLayout from "../AdminLayout";
 
 const selectClass =
   "h-9 rounded-lg border border-input bg-white px-2 text-sm text-foreground";
@@ -53,8 +57,21 @@ export default function JobApplicationsList() {
     role: "",
     status: "",
     gender: "",
+    called: "",
+    interest: "",
   });
   const [exporting, setExporting] = useState(false);
+  const followUp = useApplicationFollowUp("job-applications");
+  const confirm = useConfirm();
+  const askDelete = (a) =>
+    confirm.ask({
+      title: `Delete ${a.fullName}'s application?`,
+      description: "This entry hasn't paid the ₹100 form fee. It will be removed from this list. If they pay later anyway, it comes back as a paid application.",
+      confirmLabel: "Delete",
+      tone: "danger",
+      onConfirm: () =>
+        followUp.remove.mutateAsync({ id: a._id }, { onSuccess: () => toast.success("Application deleted."), onError: (err) => toast.error(err, "Could not delete.") }),
+    });
   const { page, limit, setPage, setLimit } = usePagination(20);
   const q = useDebouncedValue(search);
   const debouncedCity = useDebouncedValue(city);
@@ -66,6 +83,8 @@ export default function JobApplicationsList() {
     role: filters.role || undefined,
     status: filters.status || undefined,
     gender: filters.gender || undefined,
+    called: filters.called || undefined,
+    interest: filters.interest || undefined,
   };
   const { data, isLoading, error } = useJobApplications({
     ...params,
@@ -221,6 +240,11 @@ export default function JobApplicationsList() {
           placeholder="City"
           className="w-[140px]"
         />
+        <FollowUpFilters
+          called={filters.called}
+          interest={filters.interest}
+          onChange={(key, value) => setFilter(key)({ target: { value } })}
+        />
       </div>
 
       {error ? (
@@ -239,7 +263,8 @@ export default function JobApplicationsList() {
                 <TableHead>Position / Role</TableHead>
                 <TableHead>Expected salary</TableHead>
                 <TableHead>Applied</TableHead>
-                <TableHead className="pr-6">Status</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="pr-6">Follow-up</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -280,10 +305,27 @@ export default function JobApplicationsList() {
                       {salaryRange(a.expectedSalaryMin, a.expectedSalaryMax)}
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-muted-foreground">
-                      {formatDate(a.submittedAt ?? a.createdAt)}
+                      {formatDateTime(a.submittedAt ?? a.createdAt)}
                     </TableCell>
-                    <TableCell className="pr-6">
+                    <TableCell>
                       <Badge variant={status.variant}>{status.label}</Badge>
+                    </TableCell>
+                    <TableCell className="pr-6" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <CallButton
+                          phone={a.phone}
+                          called={a.called}
+                          calledAt={a.calledAt}
+                          busy={followUp.call.isPending && followUp.call.variables?.id === a._id}
+                          onCall={() => followUp.call.mutate({ id: a._id }, { onError: (err) => toast.error(err, "Could not mark as called.") })}
+                        />
+                        <InterestToggle
+                          value={a.interest}
+                          busy={followUp.interest.isPending && followUp.interest.variables?.id === a._id}
+                          onChange={(interest) => followUp.interest.mutate({ id: a._id, interest }, { onError: (err) => toast.error(err, "Could not save.") })}
+                        />
+                        {!a.paid ? <DeleteButton label={`Delete ${a.fullName}'s application`} onDelete={() => askDelete(a)} /> : null}
+                      </div>
                     </TableCell>
                   </TableRow>
                 );
@@ -291,7 +333,7 @@ export default function JobApplicationsList() {
               {!isLoading && data?.applications?.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={8}
+                    colSpan={9}
                     className="py-10 text-center text-muted-foreground"
                   >
                     No applications match your filters.
@@ -301,7 +343,7 @@ export default function JobApplicationsList() {
               {isLoading ? (
                 <TableRow>
                   <TableCell
-                    colSpan={8}
+                    colSpan={9}
                     className="py-10 text-center text-muted-foreground"
                   >
                     Loading…
@@ -312,6 +354,7 @@ export default function JobApplicationsList() {
           </Table>
         </CardContent>
       </Card>
+      {confirm.dialog}
       <PaginationBar
         page={data?.page ?? page}
         pages={data?.pages}

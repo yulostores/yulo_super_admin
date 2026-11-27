@@ -2,7 +2,7 @@
 // form-fee payment, and the partnerships team's status and notes.
 
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { Phone } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -10,6 +10,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/admin/Toaster";
+import { FollowUpCard } from "@/components/admin/ApplicationFollowUp";
+import { useConfirm } from "@/components/admin/useConfirm";
+import { useApplicationFollowUp } from "@/hooks/admin/useApplicationFollowUp";
 import {
   useAddPartnerApplicationNote,
   usePartnerApplication,
@@ -39,6 +42,9 @@ const PhoneLink = ({ number }) =>
 export default function SellerApplicationDetail() {
   const { id } = useParams();
   const toast = useToast();
+  const navigate = useNavigate();
+  const followUp = useApplicationFollowUp("partner-applications");
+  const confirm = useConfirm();
   const { data: app, isLoading, error } = usePartnerApplication(id);
   const setStatus = useSetPartnerApplicationStatus(id);
   const addNote = useAddPartnerApplicationNote(id);
@@ -156,6 +162,22 @@ export default function SellerApplicationDetail() {
         <div className="flex flex-col gap-6">
           <Card>
             <CardHeader className="pb-2">
+              <h2 className="font-semibold">Follow-up</h2>
+            </CardHeader>
+            <CardContent>
+              <FollowUpCard
+                app={app}
+                followUp={followUp}
+                toast={toast}
+                confirm={confirm}
+                name={`${app.businessName}'s application`}
+                onDeleted={() => navigate("/partner-applications")}
+              />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-2">
               <h2 className="font-semibold">Status</h2>
             </CardHeader>
             <CardContent>
@@ -260,6 +282,7 @@ export default function SellerApplicationDetail() {
           </Card>
         </div>
       </div>
+      {confirm.dialog}
     </AdminLayout>
   );
 }

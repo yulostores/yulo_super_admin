@@ -145,6 +145,11 @@ export const adminApi = {
       .get("/admin/partner-applications/export.csv", { params, responseType: "blob" })
       .then((r) => r.data),
 
+  // Follow-up on careers entries — kind is "job-applications" or "partner-applications".
+  markApplicationCalled: (kind, id, called = true) => client.post(`/admin/${kind}/${id}/call`, { called }),
+  setApplicationInterest: (kind, id, interest) => client.patch(`/admin/${kind}/${id}/interest`, { interest }),
+  deleteApplication: (kind, id) => client.delete(`/admin/${kind}/${id}`),
+
   // ── Customers ────────────────────────────────────────────────────────
   listCustomers: (params = {}) => client.get("/admin/customers", { params }),
   getCustomer: (id) => client.get(`/admin/customers/${id}`),
