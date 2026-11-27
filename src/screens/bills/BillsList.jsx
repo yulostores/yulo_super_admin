@@ -60,7 +60,7 @@ export default function BillsList() {
 
   return (
     <AdminLayout
-      title="Bills"
+      title="Restaurant Bills"
       subtitle={
         restaurantId
           ? "Every receipt this store has issued, exactly as its guests were billed."

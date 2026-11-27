@@ -55,7 +55,7 @@ const NAV = [
   { to: "/transactions", label: "Transactions", icon: ArrowLeftRight },
   { to: "/weekly-report", label: "Weekly Report", icon: CalendarCheck },
   // The receipts behind the revenue figures on the finance screens.
-  { to: "/bills", label: "Bills", icon: ReceiptText },
+  { to: "/bills", label: "Restaurant Bills", icon: ReceiptText },
   { to: "/customers", label: "Customer Report", icon: Users },
   // Weekly restaurant payouts (manual release) and the payment issues raised about them.
   { to: "/payouts", label: "Restaurant Payouts", icon: CreditCard },

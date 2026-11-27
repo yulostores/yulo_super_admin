@@ -28,7 +28,7 @@ export default function BillDetail() {
 
   if (isLoading) {
     return (
-      <AdminLayout breadcrumb="Bills" title="Loading…">
+      <AdminLayout breadcrumb="Restaurant Bills" title="Loading…">
         <p className="text-sm text-muted-foreground">Loading bill…</p>
       </AdminLayout>
     );
@@ -36,7 +36,7 @@ export default function BillDetail() {
 
   if (error || !bill) {
     return (
-      <AdminLayout breadcrumb="Bills" title="Bill not found">
+      <AdminLayout breadcrumb="Restaurant Bills" title="Bill not found">
         <p className="text-sm text-brand-maroon">
           {error?.message ?? "This bill could not be found."}
         </p>
@@ -46,7 +46,7 @@ export default function BillDetail() {
 
   return (
     <AdminLayout
-      breadcrumb="Bills > Bill Details"
+      breadcrumb="Restaurant Bills > Bill Details"
       title={`Bill ${bill.billNumber ?? bill.reference}`}
       subtitle={[
         bill.restaurant?.name,
