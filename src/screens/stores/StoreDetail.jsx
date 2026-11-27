@@ -46,6 +46,7 @@ import DocumentViewer, {
 } from "@/components/admin/DocumentViewer";
 import { adminApi } from "@/api/admin.api";
 import { formatDateTime, hhmm, toHHMM } from "@/lib/format";
+import PartnerNamesInput from "@/components/admin/PartnerNamesInput";
 import AdminLayout, { formatDate } from "../AdminLayout";
 
 // Everything an admin needs to answer "why can't customers see this store?", in one place.
@@ -836,6 +837,12 @@ export default function StoreDetail() {
                     </SelectContent>
                   </Select>
                 </div>
+                {businessForm.legalEntityType === "Partnership" ? (
+                  <PartnerNamesInput
+                    value={businessForm.partnerNames ?? []}
+                    onChange={(partnerNames) => setBusinessForm((f) => ({ ...f, partnerNames }))}
+                  />
+                ) : null}
                 <div className="space-y-1.5">
                   <Label>Owner Name</Label>
                   <Input
@@ -867,6 +874,12 @@ export default function StoreDetail() {
               label="Legal Entity Type"
               value={store.settings?.legalEntityType}
             />
+            {store.settings?.legalEntityType === "Partnership" ? (
+              <ReadOnlyField
+                label="Partner Names"
+                value={(store.settings?.partnerNames ?? []).join(", ") || "—"}
+              />
+            ) : null}
             <ReadOnlyField
               label="Owner Name"
               value={store.settings?.ownerName}

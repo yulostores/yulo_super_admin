@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Pencil, Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, FileSignature, Pencil, Plus } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { couponsApi } from "@/api/coupons.api";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,6 +20,7 @@ import {
 import { useConfirm } from "@/components/admin/useConfirm";
 import { useToast } from "@/components/admin/Toaster";
 import {
+  couponKeys,
   useCouponCategories,
   useSaveCategory,
   useToggleCategory,
@@ -46,6 +49,7 @@ export default function CouponCategories() {
   const toggle = useToggleCategory();
   const save = useSaveCategory();
   const [editing, setEditing] = useState(null); // null | "new" | category
+  const [agreementFor, setAgreementFor] = useState(null); // category whose agreement is open
 
   const askToggle = (c) => {
     const turningOn = !c.enabled;
@@ -103,6 +107,12 @@ export default function CouponCategories() {
         ) : null
       }
     >
+      {agreementFor ? (
+        <CategoryAgreementForm
+          category={agreementFor}
+          onDone={() => setAgreementFor(null)}
+        />
+      ) : null}
       {editing !== null ? (
         <CategoryForm
           category={editing === "new" ? null : editing}
@@ -128,6 +138,7 @@ export default function CouponCategories() {
                   <TableHead>With a live offer</TableHead>
                   <TableHead>Coupons left</TableHead>
                   <TableHead>Customers get it</TableHead>
+                  <TableHead>Agreement</TableHead>
                   <TableHead />
                 </TableRow>
               </TableHeader>
@@ -178,6 +189,19 @@ export default function CouponCategories() {
                         onCheckedChange={() => askToggle(c)}
                         aria-label={`${c.name} on`}
                       />
+                    </TableCell>
+                    <TableCell>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setAgreementFor(c)}
+                        aria-label={`${c.name} agreement`}
+                      >
+                        <FileSignature aria-hidden="true" />
+                        {c.agreement?.version > 0
+                          ? `Own · v${c.agreement.version}`
+                          : "General"}
+                      </Button>
                     </TableCell>
                     <TableCell>
                       <Button
@@ -286,6 +310,93 @@ function CategoryForm({ category, nextOrder, onDone }) {
             Cancel
           </Button>
         </form>
+      </CardContent>
+    </Card>
+  );
+}
+
+// A category's own partner agreement. Publishing asks every seller in the category to accept the
+// new text; clearing it sends them back to the general agreement (Coupon settings).
+function CategoryAgreementForm({ category, onDone }) {
+  const toast = useToast();
+  const confirm = useConfirm();
+  const qc = useQueryClient();
+  const [text, setText] = useState(category.agreement?.text ?? "");
+  const publish = useMutation({
+    mutationFn: (t) => couponsApi.setCategoryAgreement(category._id, t),
+    onSuccess: () => qc.invalidateQueries({ queryKey: couponKeys.categories }),
+  });
+  const hasOwn = category.agreement?.version > 0;
+  const unchanged = text.trim() === (category.agreement?.text ?? "").trim();
+
+  const run = (t, done) =>
+    publish.mutateAsync(t).then(
+      () => {
+        toast.success(done);
+        onDone();
+      },
+      (err) => toast.error(err, "Could not save the agreement."),
+    );
+
+  return (
+    <Card>
+      <CardContent className="space-y-3 p-4">
+        <div>
+          <h2 className="text-base font-bold">{category.name} partner agreement</h2>
+          <p className="text-sm text-muted-foreground">
+            {hasOwn
+              ? `Version ${category.agreement.version} is in force for ${category.name} sellers.`
+              : `${category.name} sellers sign the general agreement (Coupon settings). Write one here to give this category its own.`}{" "}
+            Publishing asks every {category.name} seller&apos;s owner to read and accept it.
+          </p>
+        </div>
+        <Label htmlFor="cat-agreement">Agreement text</Label>
+        <textarea
+          id="cat-agreement"
+          rows={12}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          className="w-full rounded-lg border border-input bg-white px-3 py-2 text-sm"
+          placeholder={`Terms for ${category.name} partners…`}
+        />
+        <div className="flex flex-wrap justify-end gap-2">
+          {hasOwn ? (
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={publish.isPending}
+              onClick={() =>
+                confirm.ask({
+                  title: `Remove the ${category.name} agreement?`,
+                  description: `${category.name} sellers will sign the general agreement instead, and will be asked to accept it.`,
+                  confirmLabel: "Remove",
+                  tone: "danger",
+                  onConfirm: () => run("", `${category.name} sellers now sign the general agreement`),
+                })
+              }
+            >
+              Use the general agreement
+            </Button>
+          ) : null}
+          <Button type="button" variant="ghost" onClick={onDone}>
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            disabled={publish.isPending || !text.trim() || unchanged}
+            onClick={() =>
+              confirm.ask({
+                title: `Publish ${hasOwn ? `version ${category.agreement.version + 1}` : "the"} ${category.name} agreement?`,
+                description: `Every ${category.name} seller's owner will be asked to read and accept it.`,
+                confirmLabel: "Publish",
+                onConfirm: () => run(text, `${category.name} agreement published`),
+              })
+            }
+          >
+            Publish
+          </Button>
+        </div>
+        {confirm.dialog}
       </CardContent>
     </Card>
   );

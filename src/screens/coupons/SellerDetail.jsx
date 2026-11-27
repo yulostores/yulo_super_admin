@@ -48,7 +48,7 @@ const MISSING_LABEL = (m) =>
         : m;
 
 /**
- * One coupon partner: business, owner (PAN / Aadhaar masked; PAN revealable, audit-logged),
+ * One coupon partner: business, owner (PAN / Aadhaar masked; both revealable, audit-logged),
  * documents, team, plans and SMS credits; Approve / Reject / Suspend / Reactivate behind a
  * confirmation; "Amount Received" for a plan or for SMS credits.
  */
@@ -515,31 +515,50 @@ export default function SellerDetail() {
 }
 
 /**
- * The owner, identity numbers masked. Reveal shows the full PAN — a deliberate, audit-logged
- * request; the answer lives only in this component's state and is dropped on Hide (never in the
- * query cache or a URL). Aadhaar is never stored in full, so it can't be revealed.
+ * The owner, identity numbers masked. Reveal shows the full PAN or Aadhaar — a deliberate,
+ * audit-logged request; the answer lives only in this component's state and is dropped on Hide
+ * (never in the query cache or a URL). Sellers from before Nov 2026 have only the last 4 digits
+ * of their Aadhaar on file — the uploaded card is the reference for them.
  */
+const ID_LABEL = { pan: "PAN", aadhaar: "Aadhaar" };
+const formatAadhaar = (v) => String(v).replace(/(\d{4})(?=\d)/g, "$1 ");
+
 function OwnerCard({ seller }) {
   const toast = useToast();
   const confirm = useConfirm();
-  const [pan, setPan] = useState(null);
+  const [shown, setShown] = useState({ pan: null, aadhaar: null });
   const o = seller.owner;
 
-  const reveal = () =>
+  const reveal = (field) =>
     confirm.ask({
-      title: "Reveal the owner's PAN?",
-      description:
-        "Your access is logged with your name and the time. Only reveal it to check it against the PAN card document.",
-      confirmLabel: "Reveal PAN",
+      title: `Reveal the owner's ${ID_LABEL[field]}?`,
+      description: `Your access is logged with your name and the time. Only reveal it to check it against the ${ID_LABEL[field]} card document.`,
+      confirmLabel: `Reveal ${ID_LABEL[field]}`,
       onConfirm: async () => {
         try {
-          const { value } = await couponsApi.revealIdentity(seller._id, "pan");
-          setPan(value);
+          const { value } = await couponsApi.revealIdentity(seller._id, field);
+          setShown((s) => ({ ...s, [field]: field === "aadhaar" ? formatAadhaar(value) : value }));
         } catch (err) {
-          toast.error(err, "Could not reveal the PAN.");
+          toast.error(err, `Could not reveal the ${ID_LABEL[field]}.`);
         }
       },
     });
+
+  const toggle = (field) => (
+    <button
+      type="button"
+      onClick={shown[field] ? () => setShown((s) => ({ ...s, [field]: null })) : () => reveal(field)}
+      className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-brand-orange hover:underline"
+      aria-label={`${shown[field] ? "Hide" : "Reveal"} ${ID_LABEL[field]}`}
+    >
+      {shown[field] ? (
+        <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+      ) : (
+        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+      )}
+      {shown[field] ? "Hide" : "Reveal"}
+    </button>
+  );
 
   return (
     <Card>
@@ -554,28 +573,19 @@ function OwnerCard({ seller }) {
         />
         <ReadOnlyField label="Mobile" value={o.phone} />
         <div>
-          <ReadOnlyField label="PAN" value={pan ?? o.panMasked ?? "—"} />
-          {o.panRevealable ? (
-            <button
-              type="button"
-              onClick={pan ? () => setPan(null) : reveal}
-              className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-brand-orange hover:underline"
-            >
-              {pan ? (
-                <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
-              ) : (
-                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              {pan ? "Hide" : "Reveal"}
-            </button>
-          ) : null}
+          <ReadOnlyField label="PAN" value={shown.pan ?? o.panMasked ?? "—"} />
+          {o.panRevealable ? toggle("pan") : null}
         </div>
         <div>
-          <ReadOnlyField label="Aadhaar" value={o.aadhaarMasked ?? "—"} />
-          <p className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground">
-            <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" /> Only the
-            last 4 digits are stored
-          </p>
+          <ReadOnlyField label="Aadhaar" value={shown.aadhaar ?? o.aadhaarMasked ?? "—"} />
+          {o.aadhaarRevealable ? (
+            toggle("aadhaar")
+          ) : o.aadhaarMasked ? (
+            <p className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground">
+              <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" /> Only the
+              last 4 digits are on file — check the uploaded Aadhaar card
+            </p>
+          ) : null}
         </div>
       </CardContent>
       {confirm.dialog}

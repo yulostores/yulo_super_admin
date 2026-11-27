@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useCreateStore } from "@/hooks/admin/useStores";
 import { DAYS, STORE_PLANS } from "@/lib/constants";
 import { hhmm, toHHMM } from "@/lib/format";
+import PartnerNamesInput from "@/components/admin/PartnerNamesInput";
 import AdminLayout from "../AdminLayout";
 
 // A closed set under Indian company law, so it stays a dropdown. City and state
@@ -59,6 +60,7 @@ const EMPTY = {
   freeThreshold: "",
   estimatedMinutes: "",
   legalEntityType: "",
+  partnerNames: [],
   ownerName: "",
   panNumber: "",
   gstNumber: "",
@@ -219,6 +221,9 @@ export default function StoreCreate() {
       }),
       settings: clean({
         legalEntityType: form.legalEntityType,
+        ...(form.legalEntityType === "Partnership" && form.partnerNames.length
+          ? { partnerNames: form.partnerNames }
+          : {}),
         ownerName: form.ownerName,
         panNumber: form.panNumber,
         gstNumber: form.gstNumber,
@@ -565,6 +570,12 @@ export default function StoreCreate() {
                 onChange={(v) => setField("legalEntityType", v)}
                 options={LEGAL_ENTITY_TYPES}
               />
+              {form.legalEntityType === "Partnership" ? (
+                <PartnerNamesInput
+                  value={form.partnerNames}
+                  onChange={(names) => setField("partnerNames", names)}
+                />
+              ) : null}
               <Field
                 label="PAN Number"
                 value={form.panNumber}

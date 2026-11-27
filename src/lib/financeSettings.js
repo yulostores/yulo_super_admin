@@ -58,14 +58,21 @@ export const FINANCE_FIELD_GROUPS = [
         label: "GST on Yulo's services",
         kind: "percent",
         describe: (s) =>
-          `GST on Yulo's services (delivery charge, platform fee): ${pct(s.serviceGstPercent)}.`,
+          `GST on Yulo's services (delivery charge, settlement charge): ${pct(s.serviceGstPercent)}.`,
+      },
+      {
+        key: "platformFeeGstPercent",
+        label: "GST in the platform fee",
+        kind: "percent",
+        describe: (s) =>
+          `GST inside the customer platform fee: ${pct(s.platformFeeGstPercent ?? 18)}.`,
       },
       {
         key: "customerPlatformFee",
         label: "Customer platform fee (incl. GST)",
         kind: "paise",
         describe: (s) =>
-          `Platform fee charged to customer: ${rupees(s.customerPlatformFee)} incl. ${pct(s.serviceGstPercent)} GST.`,
+          `Platform fee charged to customer: ${rupees(s.customerPlatformFee)} incl. ${pct(s.platformFeeGstPercent ?? 18)} GST.`,
       },
       {
         key: "dineInPlatformFeeUnit",

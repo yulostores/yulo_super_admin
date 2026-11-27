@@ -173,7 +173,7 @@ describe("Seller detail — review actions", () => {
     ).toBeTruthy();
     expect(screen.getByText("******234F")).toBeTruthy();
     expect(screen.getByText("XXXX XXXX 2346")).toBeTruthy();
-    expect(screen.getByText("Only the last 4 digits are stored")).toBeTruthy();
+    expect(screen.getByText(/Only the last 4 digits are on file/)).toBeTruthy();
     expect(screen.getByText("PAN card")).toBeTruthy();
     const meera = screen.getByText("Meera Nair").closest("tr");
     expect(meera.textContent).toContain("Manager");
@@ -318,7 +318,7 @@ describe("Seller detail — review actions", () => {
 });
 
 describe("Seller detail — PAN reveal", () => {
-  it("asks first (logged), shows the full PAN, and Hide puts the mask back; Aadhaar can't be revealed", async () => {
+  it("asks first (logged), shows the full PAN, and Hide puts the mask back; an Aadhaar with only its last 4 on file can't be revealed", async () => {
     couponsApi.getSeller.mockResolvedValue(sellerDetail());
     couponsApi.revealIdentity.mockResolvedValue({
       field: "pan",
@@ -326,7 +326,7 @@ describe("Seller detail — PAN reveal", () => {
     });
     const user = userEvent.setup();
     renderDetail();
-    await user.click(await screen.findByRole("button", { name: "Reveal" }));
+    await user.click(await screen.findByRole("button", { name: "Reveal PAN" }));
     const dialog = screen.getByRole("alertdialog");
     expect(dialog.textContent).toContain("logged");
     expect(couponsApi.revealIdentity).not.toHaveBeenCalled();
@@ -335,10 +335,10 @@ describe("Seller detail — PAN reveal", () => {
     );
     expect(couponsApi.revealIdentity).toHaveBeenCalledWith("s1", "pan");
     expect(await screen.findByText("ABCDE1234F")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Hide" }));
+    await user.click(screen.getByRole("button", { name: "Hide PAN" }));
     expect(screen.queryByText("ABCDE1234F")).toBeNull();
     expect(screen.getByText("******234F")).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "Reveal" })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Reveal Aadhaar" })).toBeNull();
   });
 });
 

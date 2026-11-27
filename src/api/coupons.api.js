@@ -59,6 +59,11 @@ export const couponsApi = {
     data(client.put("/admin/coupon-settings", body)),
   createCategory: (body) =>
     data(client.post("/admin/coupon-categories", body)).then((d) => d.category),
+  /** This category's own partner agreement: a non-empty text publishes a new version; "" removes it. */
+  setCategoryAgreement: (id, text) =>
+    data(client.put(`/admin/coupon-categories/${id}/agreement`, { text })).then(
+      (d) => d.category,
+    ),
   /** Any of { name, icon, sortOrder, enabled }. */
   updateCategory: (id, body) =>
     data(client.patch(`/admin/coupon-categories/${id}`, body)).then(
