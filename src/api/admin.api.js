@@ -132,6 +132,19 @@ export const adminApi = {
       })
       .then((r) => r.data),
 
+  // "Choose your business" applications from the careers portal.
+  listPartnerApplications: (params = {}) =>
+    client.get("/admin/partner-applications", { params }),
+  getPartnerApplication: (id) => client.get(`/admin/partner-applications/${id}`),
+  setPartnerApplicationStatus: (id, body) =>
+    client.patch(`/admin/partner-applications/${id}/status`, body),
+  addPartnerApplicationNote: (id, text) =>
+    client.post(`/admin/partner-applications/${id}/notes`, { text }),
+  exportPartnerApplications: (params = {}) =>
+    client
+      .get("/admin/partner-applications/export.csv", { params, responseType: "blob" })
+      .then((r) => r.data),
+
   // ── Customers ────────────────────────────────────────────────────────
   listCustomers: (params = {}) => client.get("/admin/customers", { params }),
   getCustomer: (id) => client.get(`/admin/customers/${id}`),

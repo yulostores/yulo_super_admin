@@ -67,6 +67,8 @@ const STRAY_KIND_LABEL = {
   dine_in_round_cancelled: "Round cancelled after the bill was paid",
   job_application_payment_refused: "Job application fee refused (wrong amount)",
   job_application_duplicate_payment: "Job application fee paid twice",
+  partner_application_payment_refused: "Seller application fee refused (wrong amount)",
+  partner_application_duplicate_payment: "Seller application fee paid twice",
 };
 
 const CAUSE_LABEL = {
@@ -93,7 +95,9 @@ function reference(r) {
         ? `/bills/${r.billId}`
         : r.jobApplicationId
           ? `/job-applications/${r.jobApplicationId}`
-          : null,
+          : r.partnerApplicationId
+            ? `/partner-applications/${r.partnerApplicationId}`
+            : null,
     };
   return { text: `Order ${shortId(r._id)}`, to: null };
 }

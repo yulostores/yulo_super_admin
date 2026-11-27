@@ -44,3 +44,18 @@ export function calendarDate(iso) {
     year: "numeric",
   });
 }
+
+// "Choose your business" applications — keys mirror yulo_backend config/partnerApplication.config.js.
+export const PARTNER_STATUSES = [
+  { key: "new", label: "New", variant: "info" },
+  { key: "contacted", label: "Contacted", variant: "warn" },
+  { key: "onboarded", label: "Onboarded", variant: "ok" },
+  { key: "rejected", label: "Rejected", variant: "danger" },
+];
+
+export function partnerStatus(key) {
+  return (
+    PARTNER_STATUSES.find((s) => s.key === key) ??
+    (key === UNPAID_STATUS.key ? UNPAID_STATUS : { key, label: key, variant: "muted" })
+  );
+}

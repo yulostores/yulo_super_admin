@@ -26,6 +26,7 @@ export const KIND_OPTIONS = [
   { value: "seller_plan", label: "Seller plans", icon: Store },
   { value: "sms_credits", label: "SMS credits", icon: MessageSquareText },
   { value: "job_fee", label: "Job application fees", icon: Briefcase },
+  { value: "partner_fee", label: "Seller application fees", icon: Store },
   { value: "stray_payment", label: "Unmatched payments", icon: TriangleAlert },
   { value: "refund", label: "Refunds", icon: RotateCcw },
   { value: "restaurant_payout", label: "Restaurant payouts", icon: CreditCard },

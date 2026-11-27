@@ -18,6 +18,8 @@ import CustomersList from "./screens/customers/CustomersList";
 import CustomerDetail from "./screens/customers/CustomerDetail";
 import JobApplicationsList from "./screens/jobs/JobApplicationsList";
 import JobApplicationDetail from "./screens/jobs/JobApplicationDetail";
+import SellerApplicationsList from "./screens/coupons/SellerApplicationsList";
+import SellerApplicationDetail from "./screens/coupons/SellerApplicationDetail";
 import PartnersList from "./screens/deliveryPartners/PartnersList";
 import PartnerDetail from "./screens/deliveryPartners/PartnerDetail";
 import PartnerCreate from "./screens/deliveryPartners/PartnerCreate";
@@ -177,6 +179,23 @@ export default function App() {
         element={
           <AdminRoute>
             <JobApplicationDetail />
+          </AdminRoute>
+        }
+      />
+      {/* Seller applications ("Choose your business" on the careers portal). */}
+      <Route
+        path="/partner-applications"
+        element={
+          <AdminRoute>
+            <SellerApplicationsList />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/partner-applications/:id"
+        element={
+          <AdminRoute>
+            <SellerApplicationDetail />
           </AdminRoute>
         }
       />

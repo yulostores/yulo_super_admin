@@ -24,6 +24,7 @@ import {
   Tags,
   Ticket,
   Store,
+  Building2,
   TrendingUp,
   Truck,
   Users,
@@ -66,6 +67,8 @@ const NAV = [
   { group: "Coupons" },
   { to: "/coupons", label: "Coupons", icon: Ticket, exact: true },
   { to: "/sellers", label: "Sellers", icon: Store },
+  // "Choose your business" on the careers portal: shops applying to become sellers.
+  { to: "/partner-applications", label: "Seller Applications", icon: Building2 },
   { to: "/coupon-offers", label: "Offer review", icon: BadgePercent },
   { to: "/coupon-plans", label: "Coupon plans", icon: Tags },
   { to: "/coupons/complimentary", label: "Complimentary", icon: Gift },
