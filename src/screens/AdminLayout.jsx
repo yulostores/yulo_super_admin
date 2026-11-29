@@ -25,6 +25,7 @@ import {
   Ticket,
   Store,
   Building2,
+  Receipt,
   UserCog,
   TrendingUp,
   Truck,
@@ -58,6 +59,8 @@ const NAV = [
   { to: "/weekly-report", label: "Weekly Report", icon: CalendarCheck },
   // The receipts behind the revenue figures on the finance screens.
   { to: "/bills", label: "Restaurant Bills", icon: ReceiptText },
+  // Yulo's own tax invoices for what it sells (plans, form fees, QR stands…) and the tax report.
+  { to: "/invoices", label: "Invoices", icon: Receipt },
   { to: "/customers", label: "Customer Report", icon: Users },
   // Weekly restaurant payouts (manual release) and the payment issues raised about them.
   { to: "/payouts", label: "Restaurant Payouts", icon: CreditCard },

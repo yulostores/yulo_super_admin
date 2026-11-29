@@ -43,6 +43,10 @@ import ReminderCampaigns from "./screens/coupons/ReminderCampaigns";
 import CampaignDetail from "./screens/coupons/CampaignDetail";
 import SellerBillsList from "./screens/coupons/SellerBillsList";
 import SellerBillDetail from "./screens/coupons/SellerBillDetail";
+import InvoicesList from "./screens/invoices/InvoicesList";
+import InvoiceDetail from "./screens/invoices/InvoiceDetail";
+import InvoiceEditor from "./screens/invoices/InvoiceEditor";
+import InvoiceSettings from "./screens/invoices/InvoiceSettings";
 
 export default function App() {
   return (
@@ -391,6 +395,48 @@ export default function App() {
         element={
           <AdminRoute>
             <SellerBillDetail />
+          </AdminRoute>
+        }
+      />
+
+      {/* Tax invoices for everything Yulo sells, and the tax report. */}
+      <Route
+        path="/invoices"
+        element={
+          <AdminRoute>
+            <InvoicesList />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/invoices/new"
+        element={
+          <AdminRoute>
+            <InvoiceEditor />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/invoices/settings"
+        element={
+          <AdminRoute>
+            <InvoiceSettings />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/invoices/:id"
+        element={
+          <AdminRoute>
+            <InvoiceDetail />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/invoices/:id/edit"
+        element={
+          <AdminRoute>
+            <InvoiceEditor />
           </AdminRoute>
         }
       />

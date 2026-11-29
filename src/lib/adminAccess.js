@@ -4,7 +4,11 @@
 // call, this only decides what the sidebar shows and where the app sends people.
 
 // Most specific prefix first (/coupons/complimentary before /coupons).
+const SUPER_ONLY = "__super_admin";
+
 const ROUTE_SECTIONS = [
+  // Invoice settings (Yulo's GSTIN, number prefix, tax rates): super admin only.
+  ["/invoices/settings", SUPER_ONLY],
   ["/coupons/complimentary", "complimentary"],
   ["/coupons", "coupons"],
   ["/stores", "stores"],
@@ -13,6 +17,7 @@ const ROUTE_SECTIONS = [
   ["/transactions", "transactions"],
   ["/weekly-report", "weekly_report"],
   ["/bills", "bills"],
+  ["/invoices", "invoices"],
   ["/customers", "customers"],
   ["/payouts", "payouts"],
   ["/delivery-partners", "delivery_partners"],
@@ -29,7 +34,6 @@ const ROUTE_SECTIONS = [
   ["/coupon-settings", "coupon_settings"],
 ];
 
-const SUPER_ONLY = "__super_admin";
 
 /** The section a portal path belongs to ("/" is the dashboard; unknown paths are super admin only). */
 export function sectionForPath(path) {
