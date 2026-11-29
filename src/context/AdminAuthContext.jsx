@@ -54,9 +54,26 @@ export function AdminAuthProvider({ children }) {
     authApi
       .refresh()
       .then(({ data }) => setAccessToken(data.data.accessToken))
+      .then(refreshAccess)
       .catch(clearSession)
       .finally(() => setLoading(false));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A team account's pages come from its role, which the super admin can change at any time —
+  // re-read them on every load and whenever the tab comes back into view.
+  async function refreshAccess() {
+    const { data } = await authApi.me();
+    const { user: u, sections } = data.data;
+    setUser((prev) => (prev ? { ...prev, ...u, sections } : prev));
+  }
+  useEffect(() => {
+    if (!user || user.role !== "admin_member") return undefined;
+    const onFocus = () => {
+      if (getAccessToken()) refreshAccess().catch(() => {});
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [user?.role]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const login = useCallback(async ({ email, password }) => {
     const { data } = await authApi.login({ email, password });
@@ -64,6 +81,16 @@ export function AdminAuthProvider({ children }) {
     setAccessToken(accessToken);
     setUser(u);
     return u;
+  }, []);
+
+  // Team accounts: phone + 6-digit PIN. The answer carries the pages the account may use.
+  const pinLogin = useCallback(async ({ phone, pin }) => {
+    const { data } = await authApi.pinLogin({ phone, pin });
+    const { user: u, sections, accessToken } = data.data;
+    setAccessToken(accessToken);
+    const profile = { ...u, sections };
+    setUser(profile);
+    return profile;
   }, []);
 
   const logout = useCallback(async () => {
@@ -77,7 +104,7 @@ export function AdminAuthProvider({ children }) {
 
   return (
     <AdminAuthContext.Provider
-      value={{ user, loading, login, logout, isAuthenticated: !!user }}
+      value={{ user, loading, login, pinLogin, logout, isAuthenticated: !!user }}
     >
       {children}
     </AdminAuthContext.Provider>

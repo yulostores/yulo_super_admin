@@ -15,9 +15,11 @@ const HIGHLIGHTS = [
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login } = useAdminAuth();
+  const { login, pinLogin } = useAdminAuth();
 
-  const [form, setForm] = useState({ email: "", password: "" });
+  // "admin": the super admin's email + password. "team": a team account's phone + 6-digit PIN.
+  const [mode, setMode] = useState("admin");
+  const [form, setForm] = useState({ email: "", password: "", phone: "", pin: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPw, setShowPw] = useState(false);
@@ -31,7 +33,8 @@ export default function Login() {
     setError("");
     setLoading(true);
     try {
-      await login(form);
+      if (mode === "team") await pinLogin({ phone: form.phone, pin: form.pin });
+      else await login({ email: form.email, password: form.password });
       navigate(location.state?.from ?? "/", { replace: true });
     } catch (err) {
       setError(err.message);
@@ -103,12 +106,78 @@ export default function Login() {
               {PORTAL_NAME} sign in
             </h1>
             <p className="mt-1.5 text-sm text-brand-muted">
-              Enter your admin credentials to continue
+              {mode === "team"
+                ? "Sign in with the phone number and 6-digit PIN the super admin gave you"
+                : "Enter your admin credentials to continue"}
             </p>
+          </div>
+
+          <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-brand-cream/50 p-1" role="tablist" aria-label="Sign in as">
+            {[
+              ["admin", "Super admin"],
+              ["team", "Team (phone + PIN)"],
+            ].map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={mode === key}
+                onClick={() => {
+                  setMode(key);
+                  setError("");
+                }}
+                className={
+                  mode === key
+                    ? "rounded-lg bg-white py-2 text-sm font-semibold text-brand-dark shadow-sm"
+                    : "rounded-lg py-2 text-sm font-medium text-brand-muted hover:text-brand-dark"
+                }
+              >
+                {label}
+              </button>
+            ))}
           </div>
 
           <div className="rounded-2xl border border-brand-cream bg-white p-7 shadow-sm">
             <form className="space-y-4" onSubmit={handleSubmit}>
+              {mode === "team" ? (
+                <>
+              <div>
+                <label htmlFor="phone" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-brand-muted">
+                  Phone number
+                </label>
+                <input
+                  id="phone"
+                  name="phone"
+                  type="tel"
+                  inputMode="numeric"
+                  autoComplete="username"
+                  placeholder="10-digit mobile number"
+                  value={form.phone}
+                  onChange={handleChange}
+                  required
+                  className="w-full rounded-xl border border-brand-cream bg-brand-page px-4 py-3 text-sm text-brand-dark outline-none transition placeholder:text-brand-muted/60 focus:border-brand-orange focus:ring-1 focus:ring-brand-orange/30"
+                />
+              </div>
+              <div>
+                <label htmlFor="pin" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-brand-muted">
+                  6-digit PIN
+                </label>
+                <input
+                  id="pin"
+                  name="pin"
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="current-password"
+                  maxLength={6}
+                  value={form.pin}
+                  onChange={(e) => setForm((prev) => ({ ...prev, pin: e.target.value.replace(/\D/g, "").slice(0, 6) }))}
+                  required
+                  className="w-full rounded-xl border border-brand-cream bg-brand-page px-4 py-3 text-sm tracking-[0.4em] text-brand-dark outline-none transition focus:border-brand-orange focus:ring-1 focus:ring-brand-orange/30"
+                />
+              </div>
+                </>
+              ) : (
+                <>
               <div>
                 <label
                   htmlFor="email"
@@ -161,6 +230,9 @@ export default function Login() {
                   </button>
                 </div>
               </div>
+
+                </>
+              )}
 
               {error ? (
                 <div

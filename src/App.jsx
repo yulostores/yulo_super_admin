@@ -20,6 +20,7 @@ import JobApplicationsList from "./screens/jobs/JobApplicationsList";
 import JobApplicationDetail from "./screens/jobs/JobApplicationDetail";
 import SellerApplicationsList from "./screens/coupons/SellerApplicationsList";
 import SellerApplicationDetail from "./screens/coupons/SellerApplicationDetail";
+import Team from "./screens/team/Team";
 import PartnersList from "./screens/deliveryPartners/PartnersList";
 import PartnerDetail from "./screens/deliveryPartners/PartnerDetail";
 import PartnerCreate from "./screens/deliveryPartners/PartnerCreate";
@@ -179,6 +180,15 @@ export default function App() {
         element={
           <AdminRoute>
             <JobApplicationDetail />
+          </AdminRoute>
+        }
+      />
+      {/* Team accounts and roles — super admin only (AdminRoute sends team accounts elsewhere). */}
+      <Route
+        path="/team"
+        element={
+          <AdminRoute>
+            <Team />
           </AdminRoute>
         }
       />

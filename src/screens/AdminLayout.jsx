@@ -25,6 +25,7 @@ import {
   Ticket,
   Store,
   Building2,
+  UserCog,
   TrendingUp,
   Truck,
   Users,
@@ -44,6 +45,7 @@ import { BRAND_NAME, BRAND_SUFFIX, PORTAL_NAME } from "@/lib/brand";
 import { useAdminAuth } from "@/context/AdminAuthContext";
 import { useConfirm } from "@/components/admin/useConfirm";
 import { useOpenTicketCount } from "@/hooks/admin/useTickets";
+import { canOpen } from "@/lib/adminAccess";
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, exact: true },
@@ -81,13 +83,39 @@ const NAV = [
     icon: MessageSquareText,
   },
   { to: "/coupon-settings", label: "Coupon settings", icon: Settings2 },
+  // Super admin only: team accounts (phone + PIN) and the roles that decide their pages.
+  { group: "Admin", superOnly: true },
+  { to: "/team", label: "Team & roles", icon: UserCog },
 ];
+
+/** The sidebar paths, in order — where a team account lands after signing in. */
+export const NAV_PATHS = NAV.filter((i) => i.to).map((i) => i.to);
+
+// Only the pages this account may open; a group heading only when something under it remains.
+function visibleNav(user) {
+  const out = [];
+  let pendingGroup = null;
+  for (const item of NAV) {
+    if (item.group) {
+      pendingGroup = item;
+      continue;
+    }
+    if (!canOpen(user, item.to)) continue;
+    if (pendingGroup) {
+      out.push(pendingGroup);
+      pendingGroup = null;
+    }
+    out.push(item);
+  }
+  return out;
+}
 
 function UserMenu({ compact = false }) {
   const navigate = useNavigate();
   const { user, logout } = useAdminAuth();
   const name = user?.name ?? PORTAL_NAME;
-  const email = user?.email ?? "";
+  // A team account shows its phone and role instead of an email.
+  const email = user?.email ?? (user?.phone ? `${user.phone}${user.roleName ? ` · ${user.roleName}` : ""}` : "");
 
   const confirm = useConfirm();
   // Set when Logout is picked, so the menu doesn't pull focus back to its trigger and away
@@ -119,7 +147,7 @@ function UserMenu({ compact = false }) {
             <div className="min-w-0 flex-1 leading-tight">
               <p className="truncate text-sm font-semibold">{name}</p>
               <p className="truncate text-xs text-muted-foreground">
-                {PORTAL_NAME}
+                {user?.role === "admin_member" ? (user.roleName ?? "Team") : PORTAL_NAME}
               </p>
             </div>
             <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -146,7 +174,7 @@ function UserMenu({ compact = false }) {
               askingRef.current = true;
               confirm.ask({
                 title: "Log out of the admin portal?",
-                description: `You'll be signed out${email ? ` as ${email}` : ""} and need your password to sign in again. Unsaved edits on this page are lost.`,
+                description: `You'll be signed out${email ? ` as ${email}` : ""} and need to sign in again. Unsaved edits on this page are lost.`,
                 confirmLabel: "Log out",
                 onConfirm: handleLogout,
               });
@@ -178,7 +206,10 @@ export default function AdminLayout({
   const { pathname } = useLocation();
   const isActive = (item) =>
     item.exact ? pathname === item.to : pathname.startsWith(item.to);
-  const openTickets = useOpenTicketCount();
+  const { user } = useAdminAuth();
+  const canTickets = canOpen(user, "/tickets");
+  const openTickets = useOpenTicketCount({ enabled: canTickets });
+  const nav = visibleNav(user);
   // Keep the current page's menu item in view: on a short window (or zoomed in) the nav scrolls,
   // and a page low in the list would otherwise open with its item hidden below the fold.
   const navRef = useRef(null);
@@ -213,7 +244,7 @@ export default function AdminLayout({
             aria-label="Main"
             className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain px-3 pb-3"
           >
-            {NAV.map((item) => {
+            {nav.map((item) => {
               if (item.group) {
                 return (
                   <p
@@ -273,6 +304,7 @@ export default function AdminLayout({
           </div>
           <div className="flex items-center gap-3.5">
             {action}
+            {canTickets ? (
             <button
               type="button"
               onClick={() => navigate("/tickets")}
@@ -286,6 +318,7 @@ export default function AdminLayout({
                 </span>
               ) : null}
             </button>
+            ) : null}
           </div>
         </header>
 

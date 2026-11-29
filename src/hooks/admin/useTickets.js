@@ -51,8 +51,9 @@ export function useAddTicketMessage(id) {
 }
 
 // Drives the notification bell badge in AdminLayout — real open-ticket count.
-export function useOpenTicketCount() {
+export function useOpenTicketCount({ enabled = true } = {}) {
   const { data } = useQuery({
+    enabled,
     queryKey: ["admin", "tickets", "open-count"],
     queryFn: () =>
       adminApi
