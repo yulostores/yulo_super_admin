@@ -20,5 +20,7 @@ export const invoicesApi = {
   /** Sellers and restaurants for "Bill to": { buyers: [{ kind, id, name, city, storeCode }] } */
   searchBuyers: (params = {}) => data(client.get("/admin/invoices/buyers", { params })),
   buyer: (kind, id) => data(client.get(`/admin/invoices/buyers/${kind}/${id}`)).then((d) => d.buyer),
+  /** Yulo's current details onto every invoice already issued: { updated, total } */
+  applySupplierToAll: () => data(client.post("/admin/invoices/settings/apply-to-all")),
   saveSettings: (body) => data(client.put("/admin/invoices/settings", body)).then((d) => d.settings),
 };

@@ -235,6 +235,7 @@ export default function JobApplicationDetail() {
                   {GENDER_LABEL[app.gender] ?? app.gender}
                 </Row>
                 <Row label="City">{app.city}</Row>
+                <Row label="State">{app.state ?? "—"}</Row>
               </dl>
             </CardContent>
           </Card>

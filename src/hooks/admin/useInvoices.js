@@ -47,6 +47,14 @@ export function useCancelInvoice(id) {
   });
 }
 
+export function useApplySupplierToAll() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: invoicesApi.applySupplierToAll,
+    onSuccess: () => qc.invalidateQueries({ queryKey: invoiceKeys.all }),
+  });
+}
+
 export function useSaveInvoiceSettings() {
   const qc = useQueryClient();
   return useMutation({

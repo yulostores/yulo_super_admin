@@ -4,7 +4,8 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/components/admin/Toaster";
-import { useInvoiceMeta, useSaveInvoiceSettings } from "@/hooks/admin/useInvoices";
+import { useApplySupplierToAll, useInvoiceMeta, useSaveInvoiceSettings } from "@/hooks/admin/useInvoices";
+import { useConfirm } from "@/components/admin/useConfirm";
 import AdminLayout from "../AdminLayout";
 
 const fieldClass = "mt-1 block h-9 w-full rounded-lg border border-input bg-white px-2 text-sm text-foreground";
@@ -17,6 +18,9 @@ export default function InvoiceSettings() {
   const toast = useToast();
   const meta = useInvoiceMeta();
   const save = useSaveInvoiceSettings();
+  const applyAll = useApplySupplierToAll();
+  const confirm = useConfirm();
+  const [dirty, setDirty] = useState(false);
   const [form, setForm] = useState(null);
   const [error, setError] = useState("");
 
@@ -43,7 +47,23 @@ export default function InvoiceSettings() {
       </AdminLayout>
     );
 
-  const setS = (k) => (e) => setForm((f) => ({ ...f, supplier: { ...f.supplier, [k]: k === "gstin" ? e.target.value.toUpperCase() : e.target.value } }));
+  const askApplyAll = () =>
+    confirm.ask({
+      title: "Put these details on every invoice already issued?",
+      description:
+        "Every existing invoice gets Yulo's name, GSTIN, address and state as saved here. If the state changed, each invoice's tax is split again (CGST + SGST or IGST); amounts and numbers stay the same. Each invoice records the change in its history.",
+      confirmLabel: "Update all invoices",
+      onConfirm: () =>
+        applyAll.mutateAsync(undefined, {
+          onSuccess: (r) => toast.success(r.updated ? `Updated ${r.updated} of ${r.total} invoices.` : "Every invoice already has these details."),
+          onError: (err) => toast.error(err, "Could not update the invoices."),
+        }),
+    });
+
+  const setS = (k) => (e) => {
+    setDirty(true);
+    setForm((f) => ({ ...f, supplier: { ...f.supplier, [k]: k === "gstin" ? e.target.value.toUpperCase() : e.target.value } }));
+  };
   const setItem = (idx, patch) => setForm((f) => ({ ...f, items: f.items.map((it, i) => (i === idx ? { ...it, ...patch } : it)) }));
 
   async function submit(e) {
@@ -57,6 +77,7 @@ export default function InvoiceSettings() {
         items: form.items.map(({ key, name, hsnSac, unit, gstPercent }) => ({ key, name: name.trim(), hsnSac: hsnSac.trim(), unit: unit.trim(), gstPercent: Number(gstPercent) })),
       });
       toast.success("Invoice settings saved.");
+      setDirty(false);
     } catch (err) {
       setError(err?.message ?? "Could not save.");
     }
@@ -112,6 +133,20 @@ export default function InvoiceSettings() {
           </CardContent>
         </Card>
 
+        <Card>
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 p-6">
+            <div className="max-w-xl">
+              <h2 className="text-base font-semibold">Invoices already issued</h2>
+              <p className="text-sm text-muted-foreground">
+                Each invoice keeps the details it was issued with. To correct them everywhere (say after a change of address), save the details above, then update all invoices.
+              </p>
+            </div>
+            <Button type="button" variant="outline" onClick={askApplyAll} disabled={dirty || applyAll.isPending} title={dirty ? "Save the settings first" : undefined}>
+              {applyAll.isPending ? "Updating…" : "Update all invoices"}
+            </Button>
+          </CardContent>
+        </Card>
+
         {error ? (
           <p role="alert" className="text-sm text-brand-maroon">
             {error}
@@ -123,6 +158,7 @@ export default function InvoiceSettings() {
           </Button>
         </div>
       </form>
+      {confirm.dialog}
     </AdminLayout>
   );
 }

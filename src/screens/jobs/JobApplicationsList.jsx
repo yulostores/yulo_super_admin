@@ -293,7 +293,8 @@ export default function JobApplicationsList() {
                       </div>
                     </TableCell>
                     <TableCell className="text-muted-foreground">
-                      {a.city}
+                      <div>{a.city}</div>
+                      {a.state ? <div className="text-xs">{a.state}</div> : null}
                     </TableCell>
                     <TableCell>
                       <div className="font-medium">{a.roleLabel}</div>

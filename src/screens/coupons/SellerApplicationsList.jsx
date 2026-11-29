@@ -187,7 +187,10 @@ export default function SellerApplicationsList() {
                       <div className="text-xs text-muted-foreground">{a.applicationNumber ?? "Not submitted"}</div>
                     </TableCell>
                     <TableCell>{a.categoryLabel}</TableCell>
-                    <TableCell className="text-muted-foreground">{a.city}</TableCell>
+                    <TableCell className="text-muted-foreground">
+                      <div>{a.city}</div>
+                      {a.state ? <div className="text-xs">{a.state}</div> : null}
+                    </TableCell>
                     <TableCell>
                       <div className="font-medium">{a.ownerName}</div>
                       <div className="text-xs text-muted-foreground">{a.phone}</div>

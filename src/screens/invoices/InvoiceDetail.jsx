@@ -14,7 +14,7 @@ import { formatDateTime } from "@/lib/format";
 import { BUYER_KIND_LABEL, rupeesText } from "@/lib/invoices";
 import AdminLayout from "../AdminLayout";
 
-const FIELD_LABEL = { issuedAt: "date", buyer: "billed-to details", lines: "items", payment: "payment", notes: "notes" };
+const FIELD_LABEL = { issuedAt: "date", buyer: "billed-to details", lines: "items", payment: "payment", notes: "notes", supplier: "Yulo's details" };
 const qty = (n) => (Number.isInteger(n) ? n : n.toFixed(2));
 
 /** One tax invoice as issued, with Download PDF, Edit and Cancel, and its edit history. */
