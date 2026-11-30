@@ -123,7 +123,7 @@ export default function SellerApplicationDetail() {
                 </Row>
                 <Row label="City">{app.city}</Row>
                 <Row label="State">{app.state ?? "—"}</Row>
-                <Row label="GST number">{app.hasGst ? "Yes, has GST" : "No GST"}</Row>
+                <Row label="GST number">{app.hasGst ? (app.gstNumber ?? "Yes, has GST (number not given)") : "No GST"}</Row>
                 <Row label="Employees">{app.employees}</Row>
               </dl>
             </CardContent>
