@@ -204,11 +204,10 @@ export default function SellerApplicationsList() {
                     <TableCell className="pr-6" onClick={(e) => e.stopPropagation()}>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <CallButton
-                          phone={a.phone}
                           called={a.called}
                           calledAt={a.calledAt}
                           busy={followUp.call.isPending && followUp.call.variables?.id === a._id}
-                          onCall={() => followUp.call.mutate({ id: a._id }, { onError: (err) => toast.error(err, "Could not mark as called.") })}
+                          onToggle={(called) => followUp.call.mutate({ id: a._id, called }, { onError: (err) => toast.error(err, "Could not save.") })}
                         />
                         <InterestToggle
                           value={a.interest}

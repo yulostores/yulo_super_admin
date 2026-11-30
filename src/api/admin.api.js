@@ -146,6 +146,8 @@ export const adminApi = {
       .then((r) => r.data),
 
   // Follow-up on careers entries — kind is "job-applications" or "partner-applications".
+  // Job applications only.
+  markApplication: (id, marked = true) => client.post(`/admin/job-applications/${id}/mark`, { marked }),
   markApplicationCalled: (kind, id, called = true) => client.post(`/admin/${kind}/${id}/call`, { called }),
   setApplicationInterest: (kind, id, interest) => client.patch(`/admin/${kind}/${id}/interest`, { interest }),
   deleteApplication: (kind, id) => client.delete(`/admin/${kind}/${id}`),

@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { adminApi } from "@/api/admin.api";
 
-// Call / interest / delete for one careers entry. `kind` is "job-applications" or
+// Call / mark (job applications) / interest / delete for one careers entry. `kind` is "job-applications" or
 // "partner-applications" — also the first part of those screens' query keys.
 export function useApplicationFollowUp(kind) {
   const qc = useQueryClient();
@@ -11,6 +11,11 @@ export function useApplicationFollowUp(kind) {
   };
   const call = useMutation({
     mutationFn: ({ id, called = true }) => adminApi.markApplicationCalled(kind, id, called),
+    onSuccess: (res, { id }) => refresh(res, id),
+  });
+  // Mark / Marked — job applications only.
+  const mark = useMutation({
+    mutationFn: ({ id, marked = true }) => adminApi.markApplication(id, marked),
     onSuccess: (res, { id }) => refresh(res, id),
   });
   const interest = useMutation({
@@ -24,5 +29,5 @@ export function useApplicationFollowUp(kind) {
       qc.invalidateQueries({ queryKey: ["admin", kind, "list"] });
     },
   });
-  return { call, interest, remove };
+  return { call, mark, interest, remove };
 }

@@ -28,7 +28,7 @@ import {
 } from "@/hooks/admin/useJobApplications";
 import { adminApi } from "@/api/admin.api";
 import { saveBlob } from "@/lib/download";
-import { CallButton, DeleteButton, FollowUpFilters, InterestToggle } from "@/components/admin/ApplicationFollowUp";
+import { CallButton, DeleteButton, FollowUpFilters, InterestToggle, MarkButton } from "@/components/admin/ApplicationFollowUp";
 import { useConfirm } from "@/components/admin/useConfirm";
 import { useApplicationFollowUp } from "@/hooks/admin/useApplicationFollowUp";
 import { formatDateTime } from "@/lib/format";
@@ -58,6 +58,7 @@ export default function JobApplicationsList() {
     status: "",
     gender: "",
     called: "",
+    marked: "",
     interest: "",
   });
   const [exporting, setExporting] = useState(false);
@@ -84,6 +85,7 @@ export default function JobApplicationsList() {
     status: filters.status || undefined,
     gender: filters.gender || undefined,
     called: filters.called || undefined,
+    marked: filters.marked || undefined,
     interest: filters.interest || undefined,
   };
   const { data, isLoading, error } = useJobApplications({
@@ -242,6 +244,7 @@ export default function JobApplicationsList() {
         />
         <FollowUpFilters
           called={filters.called}
+          marked={filters.marked}
           interest={filters.interest}
           onChange={(key, value) => setFilter(key)({ target: { value } })}
         />
@@ -314,11 +317,16 @@ export default function JobApplicationsList() {
                     <TableCell className="pr-6" onClick={(e) => e.stopPropagation()}>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <CallButton
-                          phone={a.phone}
                           called={a.called}
                           calledAt={a.calledAt}
                           busy={followUp.call.isPending && followUp.call.variables?.id === a._id}
-                          onCall={() => followUp.call.mutate({ id: a._id }, { onError: (err) => toast.error(err, "Could not mark as called.") })}
+                          onToggle={(called) => followUp.call.mutate({ id: a._id, called }, { onError: (err) => toast.error(err, "Could not save.") })}
+                        />
+                        <MarkButton
+                          marked={a.marked}
+                          markedAt={a.markedAt}
+                          busy={followUp.mark.isPending && followUp.mark.variables?.id === a._id}
+                          onToggle={(marked) => followUp.mark.mutate({ id: a._id, marked }, { onError: (err) => toast.error(err, "Could not save.") })}
                         />
                         <InterestToggle
                           value={a.interest}

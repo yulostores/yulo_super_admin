@@ -323,6 +323,7 @@ export default function JobApplicationDetail() {
                 confirm={confirm}
                 name={`${app.fullName}'s application`}
                 onDeleted={() => navigate("/job-applications")}
+                withMark
               />
             </CardContent>
           </Card>

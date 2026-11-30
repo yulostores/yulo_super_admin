@@ -95,7 +95,7 @@ beforeEach(() => {
   };
   m.setStatus = mockMutation();
   m.addNote = mockMutation();
-  m.followUp = { call: mockMutation(), interest: mockMutation(), remove: mockMutation() };
+  m.followUp = { call: mockMutation(), mark: mockMutation(), interest: mockMutation(), remove: mockMutation() };
 });
 
 describe("Job applications list", () => {
@@ -179,21 +179,43 @@ describe("Job application detail", () => {
 });
 
 describe("Follow-up: call, interest, delete, filters, time", () => {
-  it("Call marks the entry called; a called one is green", async () => {
+  it("Call only records the call (no dialling): a click marks it called, green; another unmarks it", async () => {
     const user = userEvent.setup();
     const { unmount } = renderScreen(<JobApplicationsList />);
     const r = screen.getByText("Asha Verma").closest("tr");
-    const call = within(r).getByRole("link", { name: "Call 9876543210" });
-    expect(call).toHaveAttribute("href", "tel:+919876543210");
-    call.addEventListener("click", (e) => e.preventDefault());
+    expect(within(r).queryByRole("link", { name: /call/i })).not.toBeInTheDocument();
+    expect(r.querySelector('a[href^="tel:"]')).toBeNull();
+    const call = within(r).getByRole("button", { name: "Mark as called" });
+    expect(call).toHaveAttribute("aria-pressed", "false");
     await user.click(call);
-    expect(m.followUp.call.mutate.mock.calls[0][0]).toEqual({ id: "a1" });
+    expect(m.followUp.call.mutate.mock.calls[0][0]).toEqual({ id: "a1", called: true });
     unmount();
 
     m.list.applications = [{ ...row, called: true, calledAt: "2026-11-28T05:00:00.000Z" }];
     renderScreen(<JobApplicationsList />);
-    const done = screen.getByRole("link", { name: /Called 9876543210/ });
+    const done = screen.getByRole("button", { name: "Called — mark as not called" });
     expect(done.className).toMatch(/bg-emerald-600/);
+    await user.click(done);
+    expect(m.followUp.call.mutate.mock.calls[1][0]).toEqual({ id: "a1", called: false });
+  });
+
+  it("Mark / Marked (amber) switches on each click; the Marked filter", async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderScreen(<JobApplicationsList />);
+    const r = screen.getByText("Asha Verma").closest("tr");
+    await user.click(within(r).getByRole("button", { name: "Mark" }));
+    expect(m.followUp.mark.mutate.mock.calls[0][0]).toEqual({ id: "a1", marked: true });
+    await user.selectOptions(screen.getByRole("combobox", { name: "Marked" }), "yes");
+    expect(m.listParams.marked).toBe("yes");
+    unmount();
+
+    m.list.applications = [{ ...row, marked: true, markedAt: "2026-11-28T05:00:00.000Z" }];
+    renderScreen(<JobApplicationsList />);
+    const on = screen.getByRole("button", { name: "Marked — unmark" });
+    expect(on).toHaveAttribute("aria-pressed", "true");
+    expect(on.className).toMatch(/bg-amber-500/);
+    await user.click(on);
+    expect(m.followUp.mark.mutate.mock.calls[1][0]).toEqual({ id: "a1", marked: false });
   });
 
   it("interested / not interested, and tapping the chosen one clears it", async () => {

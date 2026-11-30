@@ -1,40 +1,85 @@
 // The super admin's follow-up controls on careers entries (job and seller applications):
 //
-//   CallButton        dials the number and marks the entry called — green once called
+//   CallButton        Call / Called (green): a record that the applicant was called — it doesn't
+//                     dial; each click switches it
+//   MarkButton        Mark / Marked (amber), job applications only; each click switches it
 //   InterestToggle    Interested (blue) / Not interested (red); tapping the chosen one clears it
-//   FollowUpFilters   Called / Not called and Interested / Not interested / Not set
+//   FollowUpFilters   Called / Not called, Marked / Not marked (jobs) and Interested / Not interested / Not set
 //   DeleteButton      only for an entry whose ₹100 fee is unpaid
 //
 // Every control stops the click from reaching the table row (which opens the entry).
 
-import { Phone, PhoneCall, Trash2 } from "lucide-react";
+import { Bookmark, BookmarkCheck, Phone, PhoneCall, Trash2 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
 const stop = (e) => e.stopPropagation();
 
-export function CallButton({ phone, called, calledAt, onCall, busy, size = "sm" }) {
+// One on/off follow-up flag as a button: the colour shows it's on, each click switches it.
+function FlagButton({ on: value, onToggle, busy, size, onClass, offClass, IconOn, IconOff, labelOn, labelOff, title, ariaLabel }) {
+  const on = Boolean(value);
   return (
-    <a
-      href={`tel:+91${phone}`}
+    <button
+      type="button"
+      aria-pressed={on}
       onClick={(e) => {
         stop(e);
-        onCall();
+        onToggle(!on);
       }}
-      title={called && calledAt ? `Called ${new Date(calledAt).toLocaleString("en-IN")}` : "Call and mark as called"}
-      aria-label={called ? `Called ${phone} — call again` : `Call ${phone}`}
+      disabled={busy}
+      title={title}
+      aria-label={ariaLabel}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-lg border font-semibold transition",
+        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border font-semibold transition disabled:opacity-60",
         size === "sm" ? "px-2.5 py-1 text-xs" : "px-3.5 py-2 text-sm",
-        called
-          ? "border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700"
-          : "border-brand-cream bg-white text-brand-ink2 hover:border-emerald-600 hover:text-emerald-700",
-        busy && "pointer-events-none opacity-60",
+        on ? onClass : cn("border-brand-cream bg-white text-brand-ink2", offClass),
       )}
     >
-      {called ? <PhoneCall className="h-3.5 w-3.5" /> : <Phone className="h-3.5 w-3.5" />}
-      {called ? "Called" : "Call"}
-    </a>
+      {on ? <IconOn className="h-3.5 w-3.5" /> : <IconOff className="h-3.5 w-3.5" />}
+      {on ? labelOn : labelOff}
+    </button>
+  );
+}
+
+const when = (at) => (at ? new Date(at).toLocaleString("en-IN") : "");
+
+/** Call / Called — only records the call (it doesn't dial). `onToggle(next)`. */
+export function CallButton({ called, calledAt, onToggle, busy, size = "sm" }) {
+  return (
+    <FlagButton
+      on={called}
+      onToggle={onToggle}
+      busy={busy}
+      size={size}
+      onClass="border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700"
+      offClass="hover:border-emerald-600 hover:text-emerald-700"
+      IconOn={PhoneCall}
+      IconOff={Phone}
+      labelOn="Called"
+      labelOff="Call"
+      title={called ? `Called ${when(calledAt)} — click to mark not called` : "Mark as called"}
+      ariaLabel={called ? "Called — mark as not called" : "Mark as called"}
+    />
+  );
+}
+
+/** Mark / Marked — job applications only. `onToggle(next)`. */
+export function MarkButton({ marked, markedAt, onToggle, busy, size = "sm" }) {
+  return (
+    <FlagButton
+      on={marked}
+      onToggle={onToggle}
+      busy={busy}
+      size={size}
+      onClass="border-amber-500 bg-amber-500 text-white hover:bg-amber-600"
+      offClass="hover:border-amber-500 hover:text-amber-700"
+      IconOn={BookmarkCheck}
+      IconOff={Bookmark}
+      labelOn="Marked"
+      labelOff="Mark"
+      title={marked ? `Marked ${when(markedAt)} — click to unmark` : "Mark this application"}
+      ariaLabel={marked ? "Marked — unmark" : "Mark"}
+    />
   );
 }
 
@@ -71,7 +116,8 @@ export function InterestToggle({ value, onChange, busy, size = "sm" }) {
 
 const selectClass = "h-9 rounded-lg border border-input bg-white px-2 text-sm text-foreground";
 
-export function FollowUpFilters({ called, interest, onChange }) {
+// `marked` (job applications only): pass it to show the Marked filter.
+export function FollowUpFilters({ called, marked, interest, onChange }) {
   return (
     <>
       <select aria-label="Called" value={called} onChange={(e) => onChange("called", e.target.value)} className={selectClass}>
@@ -79,6 +125,13 @@ export function FollowUpFilters({ called, interest, onChange }) {
         <option value="yes">Called</option>
         <option value="no">Not called</option>
       </select>
+      {marked !== undefined ? (
+        <select aria-label="Marked" value={marked} onChange={(e) => onChange("marked", e.target.value)} className={selectClass}>
+          <option value="">Marked or not</option>
+          <option value="yes">Marked</option>
+          <option value="no">Not marked</option>
+        </select>
+      ) : null}
       <select aria-label="Interest" value={interest} onChange={(e) => onChange("interest", e.target.value)} className={selectClass}>
         <option value="">Any interest</option>
         <option value="interested">Interested</option>
@@ -110,31 +163,32 @@ export function DeleteButton({ onDelete, label = "Delete", size = "sm" }) {
   );
 }
 
-// The follow-up card on an entry's own page: call, interest, when it came in, and delete (unpaid).
-export function FollowUpCard({ app, followUp, toast, confirm, name, onDeleted }) {
+// The follow-up card on an entry's own page: call, mark (`withMark`, job applications), interest,
+// when it came in, and delete (unpaid).
+export function FollowUpCard({ app, followUp, toast, confirm, name, onDeleted, withMark = false }) {
   const fmt = (v) => (v ? new Date(v).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—");
   return (
     <div className="flex flex-col gap-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <CallButton
           size="md"
-          phone={app.phone}
           called={app.called}
           calledAt={app.calledAt}
           busy={followUp.call.isPending}
-          onCall={() => followUp.call.mutate({ id: app._id }, { onError: (err) => toast.error(err, "Could not mark as called.") })}
+          onToggle={(called) => followUp.call.mutate({ id: app._id, called }, { onError: (err) => toast.error(err, "Could not save.") })}
         />
-        {app.called ? (
-          <button
-            type="button"
-            onClick={() => followUp.call.mutate({ id: app._id, called: false }, { onError: (err) => toast.error(err, "Could not save.") })}
-            className="text-xs font-semibold text-muted-foreground underline-offset-2 hover:underline"
-          >
-            Mark not called
-          </button>
+        {withMark ? (
+          <MarkButton
+            size="md"
+            marked={app.marked}
+            markedAt={app.markedAt}
+            busy={followUp.mark.isPending}
+            onToggle={(marked) => followUp.mark.mutate({ id: app._id, marked }, { onError: (err) => toast.error(err, "Could not save.") })}
+          />
         ) : null}
       </div>
       {app.called ? <p className="text-xs text-muted-foreground">Called on {fmt(app.calledAt)}</p> : null}
+      {withMark && app.marked ? <p className="text-xs text-muted-foreground">Marked on {fmt(app.markedAt)}</p> : null}
       <InterestToggle
         size="md"
         value={app.interest}
