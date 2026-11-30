@@ -72,7 +72,8 @@ export default function PaginationBar({
         Showing {start}–{end} of {total} {itemLabel}
       </p>
 
-      <div className="flex items-center gap-1.5">
+      {/* Wraps on a phone: the page-size menu drops to the next line instead of off the screen. */}
+      <div className="flex max-w-full flex-wrap items-center gap-1.5">
         <ArrowButton
           disabled={page <= 1}
           onClick={() => onPageChange(page - 1)}
