@@ -591,7 +591,7 @@ export default function PayoutDetail() {
       subtitle={subtitleOf(data)}
       mainClassName="pay-scope gap-6"
       action={
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <Button
             type="button"
             variant="outline"

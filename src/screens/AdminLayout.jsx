@@ -1,6 +1,6 @@
 // Platform Admin shell — light sidebar + top bar. Used by every screen in this app.
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
   ArrowLeftRight,
@@ -13,6 +13,8 @@ import {
   Headset,
   LayoutDashboard,
   LogOut,
+  Menu,
+  X,
   ReceiptText,
   BadgePercent,
   Gift,
@@ -193,6 +195,28 @@ function UserMenu({ compact = false }) {
   );
 }
 
+// Open support tickets: in the page header on wide screens, in the top bar on phones.
+function TicketBell({ count, onOpen, className }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={cn(
+        "relative h-9 w-9 shrink-0 place-items-center rounded-lg border border-brand-cream/60 bg-white text-status-muted",
+        className,
+      )}
+      aria-label="Open support tickets"
+    >
+      <Bell className="h-[18px] w-[18px]" />
+      {count > 0 ? (
+        <span className="absolute -right-1.5 -top-1.5 grid h-4.5 min-w-[18px] place-items-center rounded-full bg-brand-orange px-1 text-[10px] font-bold text-white">
+          {count > 99 ? "99+" : count}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
 // Re-exported for the screens that import formatters alongside the layout.
 export { formatPrice, formatNumber, formatDate } from "@/lib/format";
 
@@ -213,6 +237,16 @@ export default function AdminLayout({
   const canTickets = canOpen(user, "/tickets");
   const openTickets = useOpenTicketCount({ enabled: canTickets });
   const nav = visibleNav(user);
+  // Phones and tablets (below lg): the sidebar is a drawer behind the menu button. It closes on
+  // every page change, on Escape and on a tap outside it.
+  const [navOpen, setNavOpen] = useState(false);
+  useEffect(() => setNavOpen(false), [pathname]);
+  useEffect(() => {
+    if (!navOpen) return undefined;
+    const onKey = (e) => e.key === "Escape" && setNavOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [navOpen]);
   // Keep the current page's menu item in view: on a short window (or zoomed in) the nav scrolls,
   // and a page low in the list would otherwise open with its item hidden below the fold.
   const navRef = useRef(null);
@@ -227,7 +261,22 @@ export default function AdminLayout({
       {/* Full-height column: logo and account menu stay put, and the nav between them scrolls on
           its own — at 150 % zoom (or on a short laptop screen) the list is taller than the window
           and its last items were cut off with no way to reach them. */}
-      <aside className="sticky top-0 flex h-screen w-[260px] shrink-0 flex-col border-r border-brand-cream/60 bg-white">
+      {navOpen ? (
+        <div
+          className="fixed inset-0 z-40 bg-black/40 lg:hidden"
+          aria-hidden="true"
+          onClick={() => setNavOpen(false)}
+        />
+      ) : null}
+      <aside
+        id="admin-sidebar"
+        className={cn(
+          "fixed inset-y-0 left-0 z-50 flex h-screen w-[260px] max-w-[85vw] shrink-0 flex-col border-r border-brand-cream/60 bg-white transition-transform duration-200",
+          "lg:sticky lg:top-0 lg:z-auto lg:max-w-none lg:translate-x-0 lg:transition-none",
+          navOpen ? "translate-x-0 shadow-xl" : "-translate-x-full",
+        )}
+        aria-label="Sidebar"
+      >
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="flex shrink-0 items-center gap-3 px-6 pb-6 pt-6">
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-orange text-white">
@@ -240,6 +289,14 @@ export default function AdminLayout({
               </p>
               <p className="text-[11px] text-muted-foreground">{PORTAL_NAME}</p>
             </div>
+            <button
+              type="button"
+              onClick={() => setNavOpen(false)}
+              className="ml-auto grid h-9 w-9 place-items-center rounded-lg text-muted-foreground hover:bg-brand-cream/40 lg:hidden"
+              aria-label="Close menu"
+            >
+              <X className="h-5 w-5" />
+            </button>
           </div>
 
           <nav
@@ -291,36 +348,47 @@ export default function AdminLayout({
 
       <main
         className={cn(
-          "flex min-w-0 flex-1 flex-col gap-5 p-6 pb-12 lg:px-7",
+          "flex min-w-0 flex-1 flex-col gap-5 p-4 pb-12 sm:p-6 lg:px-7",
           mainClassName,
         )}
       >
-        <header className="flex items-center justify-between">
-          <div>
+        {/* Phones and tablets: the menu button and the brand, above the page header. */}
+        <div className="-mx-4 -mt-4 flex items-center gap-3 border-b border-brand-cream/60 bg-white px-4 py-3 sm:-mx-6 sm:-mt-6 sm:px-6 lg:hidden">
+          <button
+            type="button"
+            onClick={() => setNavOpen(true)}
+            className="grid h-10 w-10 place-items-center rounded-lg border border-brand-cream/70 text-brand-ink"
+            aria-label="Open menu"
+            aria-expanded={navOpen}
+            aria-controls="admin-sidebar"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-orange text-white">
+            <Store className="h-4 w-4" />
+          </span>
+          <p className="text-base font-bold">
+            {BRAND_NAME}
+            <span className="text-brand-orange">{BRAND_SUFFIX}</span>
+          </p>
+          {canTickets ? (
+            <TicketBell count={openTickets} onOpen={() => navigate("/tickets")} className="ml-auto grid" />
+          ) : null}
+        </div>
+        <header className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
             {breadcrumb ? (
               <p className="text-xs text-muted-foreground">{breadcrumb}</p>
             ) : null}
-            {title ? <h1 className="text-2xl font-bold">{title}</h1> : null}
+            {title ? <h1 className="break-words text-xl font-bold sm:text-2xl">{title}</h1> : null}
             {subtitle ? (
               <p className="text-sm text-muted-foreground">{subtitle}</p>
             ) : null}
           </div>
-          <div className="flex items-center gap-3.5">
+          <div className="flex max-w-full flex-wrap items-center gap-2 sm:gap-3.5">
             {action}
             {canTickets ? (
-            <button
-              type="button"
-              onClick={() => navigate("/tickets")}
-              className="relative grid h-9 w-9 place-items-center rounded-lg border border-brand-cream/60 bg-white text-status-muted"
-              aria-label="Open support tickets"
-            >
-              <Bell className="h-[18px] w-[18px]" />
-              {openTickets > 0 ? (
-                <span className="absolute -right-1.5 -top-1.5 grid h-4.5 min-w-[18px] place-items-center rounded-full bg-brand-orange px-1 text-[10px] font-bold text-white">
-                  {openTickets > 99 ? "99+" : openTickets}
-                </span>
-              ) : null}
-            </button>
+              <TicketBell count={openTickets} onOpen={() => navigate("/tickets")} className="hidden lg:grid" />
             ) : null}
           </div>
         </header>
