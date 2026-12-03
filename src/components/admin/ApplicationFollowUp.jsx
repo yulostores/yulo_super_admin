@@ -6,10 +6,13 @@
 //   InterestToggle    Interested (blue) / Not interested (red); tapping the chosen one clears it
 //   FollowUpFilters   Called / Not called, Marked / Not marked (jobs) and Interested / Not interested / Not set
 //   DeleteButton      only for an entry whose ₹100 fee is unpaid
+//   SamePhoneBadge    "Number already exists" when other entries use the same mobile number
+//   SamePhoneCard     the entry's page: the other entries with that number, each a link
 //
 // Every control stops the click from reaching the table row (which opens the entry).
 
-import { Bookmark, BookmarkCheck, Phone, PhoneCall, Trash2 } from "lucide-react";
+import { AlertTriangle, Bookmark, BookmarkCheck, Phone, PhoneCall, Trash2 } from "lucide-react";
+import { Link } from "react-router-dom";
 
 import { cn } from "@/lib/utils";
 
@@ -116,10 +119,18 @@ export function InterestToggle({ value, onChange, busy, size = "sm" }) {
 
 const selectClass = "h-9 rounded-lg border border-input bg-white px-2 text-sm text-foreground";
 
-// `marked` (job applications only): pass it to show the Marked filter.
-export function FollowUpFilters({ called, marked, interest, onChange }) {
+// `marked` (job applications only): pass it to show the Marked filter. `duplicate`: pass it to
+// show the same-mobile-number filter.
+export function FollowUpFilters({ called, marked, interest, duplicate, onChange }) {
   return (
     <>
+      {duplicate !== undefined ? (
+        <select aria-label="Mobile number" value={duplicate} onChange={(e) => onChange("duplicate", e.target.value)} className={selectClass}>
+          <option value="">Any mobile number</option>
+          <option value="yes">Number already exists</option>
+          <option value="no">Number used once</option>
+        </select>
+      ) : null}
       <select aria-label="Called" value={called} onChange={(e) => onChange("called", e.target.value)} className={selectClass}>
         <option value="">Called or not</option>
         <option value="yes">Called</option>
@@ -222,6 +233,56 @@ export function FollowUpCard({ app, followUp, toast, confirm, name, onDeleted, w
           />
         </div>
       ) : null}
+    </div>
+  );
+}
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+/** "Number already exists" — the mobile number is on `count` other entries (nothing when 0). */
+export function SamePhoneBadge({ count }) {
+  if (!count) return null;
+  return (
+    <span
+      title={`This mobile number is also used in ${plural(count, "other application", "other applications")}`}
+      className="mt-1 inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[11px] font-semibold text-red-700"
+    >
+      <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+      Number already exists
+    </span>
+  );
+}
+
+/**
+ * On an entry's page: the other entries that use the same mobile number (`app.samePhone`), each a
+ * link to its own page under `basePath`. Nothing when the number is used once.
+ */
+export function SamePhoneCard({ app, basePath }) {
+  const others = app.samePhone ?? [];
+  if (!others.length) return null;
+  const fmt = (v) => (v ? new Date(v).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
+  return (
+    <div role="status" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm">
+      <p className="flex items-center gap-2 font-semibold text-red-700">
+        <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+        This number already exists
+      </p>
+      <p className="mt-1 text-red-700/90">
+        {app.phone} is also used in {plural(others.length, "other application", "other applications")}:
+      </p>
+      <ul className="mt-2 flex flex-col gap-1.5">
+        {others.map((o) => (
+          <li key={o.id}>
+            <Link to={`${basePath}/${o.id}`} className="flex flex-wrap items-baseline gap-x-2 rounded-lg bg-white px-3 py-2 hover:bg-red-100/60">
+              <span className="font-semibold text-brand-ink">{o.name}</span>
+              <span className="text-muted-foreground">{o.applicationNumber ?? "Not submitted"}</span>
+              {o.label ? <span className="text-muted-foreground">· {o.label}</span> : null}
+              <span className={cn("text-xs font-semibold", o.paid ? "text-emerald-700" : "text-brand-maroon")}>{o.paid ? "Fee paid" : "Fee unpaid"}</span>
+              <span className="text-xs text-muted-foreground">{fmt(o.submittedAt ?? o.createdAt)}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -28,7 +28,7 @@ import {
 } from "@/hooks/admin/useJobApplications";
 import { adminApi } from "@/api/admin.api";
 import { saveBlob } from "@/lib/download";
-import { CallButton, DeleteButton, FollowUpFilters, InterestToggle, MarkButton } from "@/components/admin/ApplicationFollowUp";
+import { CallButton, DeleteButton, FollowUpFilters, InterestToggle, MarkButton, SamePhoneBadge } from "@/components/admin/ApplicationFollowUp";
 import { useConfirm } from "@/components/admin/useConfirm";
 import { useApplicationFollowUp } from "@/hooks/admin/useApplicationFollowUp";
 import { formatDateTime } from "@/lib/format";
@@ -60,6 +60,7 @@ export default function JobApplicationsList() {
     called: "",
     marked: "",
     interest: "",
+    duplicate: "",
   });
   const [exporting, setExporting] = useState(false);
   const followUp = useApplicationFollowUp("job-applications");
@@ -87,6 +88,7 @@ export default function JobApplicationsList() {
     called: filters.called || undefined,
     marked: filters.marked || undefined,
     interest: filters.interest || undefined,
+    duplicate: filters.duplicate || undefined,
   };
   const { data, isLoading, error } = useJobApplications({
     ...params,
@@ -246,6 +248,7 @@ export default function JobApplicationsList() {
           called={filters.called}
           marked={filters.marked}
           interest={filters.interest}
+          duplicate={filters.duplicate}
           onChange={(key, value) => setFilter(key)({ target: { value } })}
         />
       </div>
@@ -287,7 +290,8 @@ export default function JobApplicationsList() {
                       </div>
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-muted-foreground">
-                      {a.phone}
+                      <div>{a.phone}</div>
+                      <SamePhoneBadge count={a.samePhoneCount} />
                     </TableCell>
                     <TableCell className="whitespace-nowrap">
                       <div>{calendarDate(a.dateOfBirth)}</div>

@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/admin/Toaster";
-import { FollowUpCard } from "@/components/admin/ApplicationFollowUp";
+import { FollowUpCard, SamePhoneCard } from "@/components/admin/ApplicationFollowUp";
 import { useConfirm } from "@/components/admin/useConfirm";
 import { useApplicationFollowUp } from "@/hooks/admin/useApplicationFollowUp";
 import {
@@ -110,6 +110,7 @@ export default function SellerApplicationDetail() {
     >
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="flex flex-col gap-6">
+          <SamePhoneCard app={app} basePath="/partner-applications" />
           <Card>
             <CardHeader className="pb-2">
               <h2 className="font-semibold">Business details</h2>

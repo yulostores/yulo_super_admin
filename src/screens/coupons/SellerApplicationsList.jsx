@@ -18,7 +18,7 @@ import { useDebouncedValue } from "@/hooks/admin/useDebouncedValue";
 import { usePartnerApplications } from "@/hooks/admin/usePartnerApplications";
 import { adminApi } from "@/api/admin.api";
 import { saveBlob } from "@/lib/download";
-import { CallButton, DeleteButton, FollowUpFilters, InterestToggle } from "@/components/admin/ApplicationFollowUp";
+import { CallButton, DeleteButton, FollowUpFilters, InterestToggle, SamePhoneBadge } from "@/components/admin/ApplicationFollowUp";
 import { useConfirm } from "@/components/admin/useConfirm";
 import { useApplicationFollowUp } from "@/hooks/admin/useApplicationFollowUp";
 import { formatDateTime } from "@/lib/format";
@@ -35,7 +35,7 @@ export default function SellerApplicationsList() {
   const [city, setCity] = useState("");
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState("");
-  const [follow, setFollow] = useState({ called: "", interest: "" });
+  const [follow, setFollow] = useState({ called: "", interest: "", duplicate: "" });
   const followUp = useApplicationFollowUp("partner-applications");
   const confirm = useConfirm();
   const askDelete = (a) =>
@@ -59,6 +59,7 @@ export default function SellerApplicationsList() {
     status: status || undefined,
     called: follow.called || undefined,
     interest: follow.interest || undefined,
+    duplicate: follow.duplicate || undefined,
   };
   const { data, isLoading, error } = usePartnerApplications({ ...params, page, limit });
   const counts = data?.counts ?? {};
@@ -152,6 +153,7 @@ export default function SellerApplicationsList() {
         <FollowUpFilters
           called={follow.called}
           interest={follow.interest}
+          duplicate={follow.duplicate}
           onChange={(key, value) => {
             setFollow((f) => ({ ...f, [key]: value }));
             setPage(1);
@@ -194,6 +196,7 @@ export default function SellerApplicationsList() {
                     <TableCell>
                       <div className="font-medium">{a.ownerName}</div>
                       <div className="text-xs text-muted-foreground">{a.phone}</div>
+                      <SamePhoneBadge count={a.samePhoneCount} />
                     </TableCell>
                     <TableCell className="text-muted-foreground">{a.employees}</TableCell>
                     <TableCell className="text-muted-foreground">{a.hasGst ? "Yes" : "No"}</TableCell>
