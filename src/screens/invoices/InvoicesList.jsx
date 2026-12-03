@@ -25,8 +25,9 @@ const fieldClass = "mt-1 block h-9 w-full rounded-lg border border-input bg-whit
 
 /**
  * Every tax invoice Yulo issued — automatic ones (seller plans and SMS credits, the careers forms)
- * and the ones written here — newest first. The totals and the Excel tax report cover everything
- * the filters select (all pages), cancelled invoices left out.
+ * and the ones written here — newest first. The totals cover everything the filters select (all
+ * pages), cancelled invoices left out. The Excel tax report lists the same invoices with a Status
+ * column (Paid / Unpaid / Cancelled); a cancelled invoice's amounts are 0.
  */
 export default function InvoicesList() {
   const navigate = useNavigate();
@@ -56,9 +57,8 @@ export default function InvoicesList() {
   async function downloadReport() {
     setExporting(true);
     try {
-      const { status: _status, ...reportQuery } = q;
       const label = [filters.from, filters.to].filter(Boolean).join("-to-") || new Date().toISOString().slice(0, 10);
-      saveBlob(await invoicesApi.taxReport(reportQuery), `tax-report-${label}.xlsx`);
+      saveBlob(await invoicesApi.taxReport(q), `tax-report-${label}.xlsx`);
     } catch (err) {
       toast.error(err, "Could not download the tax report.");
     } finally {

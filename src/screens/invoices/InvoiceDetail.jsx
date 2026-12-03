@@ -64,7 +64,7 @@ export default function InvoiceDetail() {
   const askCancel = () =>
     confirm.ask({
       title: `Cancel invoice ${i.invoiceNumber}?`,
-      description: "It keeps its number and stays in the list marked Cancelled, but is left out of the totals and the tax report. This can't be undone.",
+      description: "It keeps its number and stays in the list marked Cancelled. It is left out of the totals, and the tax report shows it as Cancelled with amounts of 0. This can't be undone.",
       confirmLabel: "Cancel invoice",
       tone: "danger",
       requireReason: true,
@@ -105,7 +105,7 @@ export default function InvoiceDetail() {
     >
       {cancelled ? (
         <p role="status" className="rounded-lg border border-brand-maroon/30 bg-status-danger-bg px-4 py-3 text-sm text-brand-maroon">
-          Cancelled {formatDateTime(i.cancelledAt)}{i.cancelReason ? `: ${i.cancelReason}` : ""}. It is left out of the totals and the tax report.
+          Cancelled {formatDateTime(i.cancelledAt)}{i.cancelReason ? `: ${i.cancelReason}` : ""}. It is left out of the totals; the tax report shows it as Cancelled with amounts of 0.
         </p>
       ) : null}
       <Card className="mx-auto w-full max-w-4xl">
