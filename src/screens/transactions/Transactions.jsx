@@ -25,6 +25,7 @@ import { saveBlob } from "@/lib/download";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import AdminLayout from "../AdminLayout";
+import { useCanDownload } from "@/context/AdminAuthContext";
 
 const selectClass = "h-9 rounded-lg border border-input bg-white px-2 text-sm text-foreground";
 const DAY_MS = 86_400_000;
@@ -61,6 +62,7 @@ function Total({ label, value, tone, sub }) {
 }
 
 export default function Transactions() {
+  const canDownload = useCanDownload();
   const navigate = useNavigate();
   const toast = useToast();
   const today = istDay(new Date());
@@ -189,10 +191,12 @@ export default function Transactions() {
                 className="pl-9"
               />
             </div>
+            {canDownload ? (
             <Button type="button" variant="outline" onClick={download} disabled={exporting || badRange}>
               <Download className="mr-1.5 h-4 w-4" />
               {exporting ? "Preparing…" : "Download Excel"}
             </Button>
+            ) : null}
           </div>
           {badRange ? <p className="text-sm text-brand-maroon">The "To" date must be on or after the "From" date.</p> : null}
           {isError && !badRange ? <p className="text-sm text-brand-maroon">Failed to load: {error.message}</p> : null}

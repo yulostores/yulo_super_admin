@@ -31,6 +31,7 @@ import {
   salaryRange,
 } from "@/lib/jobApplications";
 import AdminLayout from "../AdminLayout";
+import { useCanDownload } from "@/context/AdminAuthContext";
 
 function Row({ label, children }) {
   return (
@@ -47,6 +48,7 @@ const rupees = (n) =>
 // The resume, fetched through the API as a Blob and shown from an object URL — the storage URL
 // is never sent to the browser (see components/admin/DocumentViewer.jsx for why).
 function ResumeViewer({ id, resume, onClose }) {
+  const canDownload = useCanDownload();
   const [state, setState] = useState({ url: null, blob: null, error: null });
   useEffect(() => {
     let url = null;
@@ -87,6 +89,7 @@ function ResumeViewer({ id, resume, onClose }) {
         <div className="flex items-center justify-between gap-3 border-b border-brand-cream/60 px-4 py-3">
           <p className="truncate text-sm font-semibold">{resume.name}</p>
           <div className="flex items-center gap-2">
+            {canDownload ? (
             <Button
               size="sm"
               variant="outline"
@@ -95,6 +98,7 @@ function ResumeViewer({ id, resume, onClose }) {
             >
               <Download /> Download
             </Button>
+            ) : null}
             <Button
               size="icon"
               variant="ghost"
@@ -107,7 +111,12 @@ function ResumeViewer({ id, resume, onClose }) {
         </div>
         <div className="flex min-h-0 flex-1 items-center justify-center bg-brand-surface">
           {state.url ? (
-            <iframe title="Resume" src={state.url} className="h-full w-full" />
+            <iframe
+              title="Resume"
+              // Team accounts view only: the browser's PDF toolbar (with its save button) is hidden.
+              src={canDownload ? state.url : `${state.url}#toolbar=0`}
+              className="h-full w-full"
+            />
           ) : state.error ? (
             <p className="px-6 text-center text-sm text-brand-maroon">
               {state.error.code

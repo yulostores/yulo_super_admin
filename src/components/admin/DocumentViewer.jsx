@@ -29,6 +29,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { fileNameOf } from "@/lib/format";
+import { useCanDownload } from "@/context/AdminAuthContext";
 
 // The stored `mimeType` is authoritative; documents uploaded before that field existed fall
 // back to the URL's extension. Cloudinary serves PDFs from an /image/upload path, so the
@@ -151,6 +152,7 @@ export default function DocumentViewer({
   actionsDisabled = false,
   onClose,
 }) {
+  const canDownload = useCanDownload();
   // Escape closes it — this covers the whole screen, and a viewer with no keyboard exit
   // traps anyone not reaching for the mouse.
   useEffect(() => {
@@ -215,7 +217,7 @@ export default function DocumentViewer({
           <div className="flex shrink-0 items-center gap-1.5">
             {/* Downloads the already-fetched copy — there is no shareable storage link
                 to offer, by design. */}
-            {url ? (
+            {url && canDownload ? (
               <a
                 href={url}
                 download={fileName ?? "document"}
@@ -259,7 +261,8 @@ export default function DocumentViewer({
             </div>
           ) : isPdf ? (
             <iframe
-              src={url}
+              // Team accounts view only: the browser's PDF toolbar (with its save button) is hidden.
+              src={canDownload ? url : `${url}#toolbar=0`}
               title={title ?? "Document"}
               className="h-full min-h-[60vh] w-full rounded-lg border border-brand-cream/60 bg-white"
             />
@@ -268,6 +271,8 @@ export default function DocumentViewer({
               <img
                 src={url}
                 alt={title ?? "Document"}
+                draggable={canDownload}
+                onContextMenu={canDownload ? undefined : (e) => e.preventDefault()}
                 className="max-h-full max-w-full rounded-lg object-contain"
               />
             </div>

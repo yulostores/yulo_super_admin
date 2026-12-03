@@ -45,6 +45,7 @@ import { STORE_STATUS_VARIANT } from "@/lib/constants";
 import { CHART } from "@/lib/palette";
 import { initials } from "@/lib/format";
 import AdminLayout, { formatNumber, formatPrice } from "../AdminLayout";
+import { useCanDownload } from "@/context/AdminAuthContext";
 
 // How far back the trend charts and the overview totals look.
 const RANGES = [
@@ -135,6 +136,7 @@ function downloadCsv(rows) {
 }
 
 export default function FinancialAnalytics() {
+  const canDownload = useCanDownload();
   const navigate = useNavigate();
   const [months, setMonths] = useState(12);
 
@@ -361,6 +363,7 @@ export default function FinancialAnalytics() {
               {restaurantData?.total ?? 0} restaurants in this period
             </p>
           </div>
+          {canDownload ? (
           <button
             type="button"
             onClick={exportReport}
@@ -370,6 +373,7 @@ export default function FinancialAnalytics() {
             <Download className="h-3.5 w-3.5" />
             {exporting ? "Exporting…" : "Export CSV"}
           </button>
+          ) : null}
         </CardHeader>
         <CardContent className="p-0">
           <Table>

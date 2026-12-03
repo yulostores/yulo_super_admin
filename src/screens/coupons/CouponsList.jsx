@@ -27,6 +27,7 @@ import { formatDate } from "@/lib/format";
 import { sellerOptions } from "@/lib/coupons";
 import AdminLayout from "../AdminLayout";
 import ManualIssueDialog from "./ManualIssueDialog";
+import { useCanDownload } from "@/context/AdminAuthContext";
 
 export const COUPON_STATUS = {
   issued: { label: "Active", variant: "ok" },
@@ -84,6 +85,7 @@ export function couponQuery(filters, search = "") {
  * the filters select (all pages), audit-logged there.
  */
 export default function CouponsList() {
+  const canDownload = useCanDownload();
   const toast = useToast();
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [search, setSearch] = useState("");
@@ -166,10 +168,12 @@ export default function CouponsList() {
           <Button variant="outline" onClick={() => setIssuing(true)}>
             <Gift aria-hidden="true" /> Issue a coupon
           </Button>
+          {canDownload ? (
           <Button onClick={exportCsv} disabled={exporting}>
             <Download aria-hidden="true" />{" "}
             {exporting ? "Exporting…" : "Export CSV"}
           </Button>
+          ) : null}
         </div>
       }
     >

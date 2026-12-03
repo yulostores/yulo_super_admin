@@ -13,12 +13,14 @@ import { saveBlob } from "@/lib/download";
 import { formatDateTime } from "@/lib/format";
 import { BUYER_KIND_LABEL, rupeesText } from "@/lib/invoices";
 import AdminLayout from "../AdminLayout";
+import { useCanDownload } from "@/context/AdminAuthContext";
 
 const FIELD_LABEL = { issuedAt: "date", buyer: "billed-to details", lines: "items", payment: "payment", notes: "notes", supplier: "Yulo's details" };
 const qty = (n) => (Number.isInteger(n) ? n : n.toFixed(2));
 
 /** One tax invoice as issued, with Download PDF, Edit and Cancel, and its edit history. */
 export default function InvoiceDetail() {
+  const canDownload = useCanDownload();
   const { id } = useParams();
   const toast = useToast();
   const confirm = useConfirm();
@@ -97,9 +99,11 @@ export default function InvoiceDetail() {
               </Button>
             </>
           ) : null}
+          {canDownload ? (
           <Button onClick={download} disabled={downloading}>
             <Download aria-hidden="true" /> {downloading ? "Downloading…" : "Download PDF"}
           </Button>
+          ) : null}
         </div>
       }
     >

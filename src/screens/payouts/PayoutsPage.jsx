@@ -73,6 +73,7 @@ import {
   TransferBadge,
   saveBlob,
 } from "./parts";
+import { useCanDownload } from "@/context/AdminAuthContext";
 
 const ACTION_LABEL = {
   schedule: "Schedule",
@@ -541,6 +542,7 @@ function historyQuery(filters) {
 function HistoryCsvButton({ filters }) {
   const toast = useToast();
   const [downloading, setDownloading] = useState(false);
+  const canDownload = useCanDownload();
   async function exportCsv() {
     setDownloading(true);
     try {
@@ -554,6 +556,7 @@ function HistoryCsvButton({ filters }) {
       setDownloading(false);
     }
   }
+  if (!canDownload) return null;
   return (
     <Button
       type="button"

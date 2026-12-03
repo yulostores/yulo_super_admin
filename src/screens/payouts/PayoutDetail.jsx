@@ -65,6 +65,7 @@ import {
   TransferBadge,
   saveBlob,
 } from "./parts";
+import { useCanDownload } from "@/context/AdminAuthContext";
 
 const ORIGIN = {
   weekly: { label: "Weekly batch", to: "/payouts?tab=weekly" },
@@ -267,6 +268,7 @@ function Records({ records }) {
 
 // The right-hand action card for the payout's state (the frames' D1–D6 + M1 background).
 function ActionCard({ data, open, onReceipt, receiptBusy }) {
+  const canDownload = useCanDownload();
   const navigate = useNavigate();
   const { settlement, transfer, eligibility } = data;
   const status = settlement.status;
@@ -371,11 +373,15 @@ function ActionCard({ data, open, onReceipt, receiptBusy }) {
               ),
             ]
           : []),
-        secondary(
-          receiptBusy ? "Downloading…" : "Download receipt",
-          onReceipt,
-          receiptBusy,
-        ),
+        ...(canDownload
+          ? [
+              secondary(
+                receiptBusy ? "Downloading…" : "Download receipt",
+                onReceipt,
+                receiptBusy,
+              ),
+            ]
+          : []),
       ],
     );
   }
@@ -516,6 +522,7 @@ function Banners({ data }) {
 }
 
 export default function PayoutDetail() {
+  const canDownload = useCanDownload();
   const { id } = useParams();
   const [params] = useSearchParams();
   const toast = useToast();
@@ -592,25 +599,29 @@ export default function PayoutDetail() {
       mainClassName="pay-scope gap-6"
       action={
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => download("statement")}
-            disabled={Boolean(downloading)}
-          >
-            <Download />{" "}
-            {downloading === "statement"
-              ? "Downloading…"
-              : "Download statement"}
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => download("csv")}
-            disabled={Boolean(downloading)}
-          >
-            {downloading === "csv" ? "Downloading…" : "CSV"}
-          </Button>
+          {canDownload ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => download("statement")}
+                disabled={Boolean(downloading)}
+              >
+                <Download />{" "}
+                {downloading === "statement"
+                  ? "Downloading…"
+                  : "Download statement"}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => download("csv")}
+                disabled={Boolean(downloading)}
+              >
+                {downloading === "csv" ? "Downloading…" : "CSV"}
+              </Button>
+            </>
+          ) : null}
           <MoreMenu restaurant={data.restaurant} allowGenerate={false} />
         </div>
       }

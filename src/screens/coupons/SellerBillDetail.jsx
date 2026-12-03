@@ -12,11 +12,13 @@ import { saveBlob } from "@/lib/download";
 import { formatDate, formatDateTime, formatRupees } from "@/lib/format";
 import AdminLayout from "../AdminLayout";
 import { KIND_LABEL } from "./SellerBillsList";
+import { useCanDownload } from "@/context/AdminAuthContext";
 
 const rupees = (paise) => formatRupees((paise ?? 0) / 100);
 
 /** One seller bill as issued: who issued it, who it is billed to, the lines, the payment. */
 export default function SellerBillDetail() {
+  const canDownload = useCanDownload();
   const { id } = useParams();
   const toast = useToast();
   const bill = useSellerBill(id);
@@ -65,10 +67,12 @@ export default function SellerBillDetail() {
       action={
         <div className="flex gap-2">
           {back}
+          {canDownload ? (
           <Button onClick={download} disabled={downloading}>
             <Download aria-hidden="true" />{" "}
             {downloading ? "Downloading…" : "Download PDF"}
           </Button>
+          ) : null}
         </div>
       }
     >

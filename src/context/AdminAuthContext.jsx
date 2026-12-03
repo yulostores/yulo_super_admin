@@ -116,3 +116,15 @@ export function useAdminAuth() {
   if (!ctx) throw new Error("useAdminAuth must be inside AdminAuthProvider");
   return ctx;
 }
+
+/**
+ * Downloads (CSV / Excel exports, reports, PDFs) are for the super admin only — team accounts
+ * ('admin_member') don't get the buttons, and the API refuses them too (NO_DOWNLOAD).
+ */
+export function useCanDownload() {
+  const ctx = useContext(AdminAuthContext);
+  // Outside the provider (a screen rendered on its own in a test) there is no account to
+  // restrict; in the app the provider always wraps every screen, and the API is the real lock.
+  if (!ctx) return true;
+  return ctx.user?.role === "admin";
+}

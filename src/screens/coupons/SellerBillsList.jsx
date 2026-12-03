@@ -24,6 +24,7 @@ import { sellerOptions } from "@/lib/coupons";
 import { saveBlob } from "@/lib/download";
 import { formatDateTime, formatNumber, formatRupees } from "@/lib/format";
 import AdminLayout from "../AdminLayout";
+import { useCanDownload } from "@/context/AdminAuthContext";
 
 export const EMPTY_BILL_FILTERS = {
   seller: "",
@@ -52,6 +53,7 @@ const rupees = (paise) => formatRupees((paise ?? 0) / 100);
  * a PDF.
  */
 export default function SellerBillsList() {
+  const canDownload = useCanDownload();
   const navigate = useNavigate();
   const toast = useToast();
   const [filters, setFilters] = useState(EMPTY_BILL_FILTERS);
@@ -127,10 +129,12 @@ export default function SellerBillsList() {
       breadcrumb="Coupons"
       subtitle="Every plan and SMS-credit purchase a coupon seller paid for"
       action={
-        <Button onClick={exportCsv} disabled={exporting}>
-          <Download aria-hidden="true" />{" "}
-          {exporting ? "Exporting…" : "Export CSV"}
-        </Button>
+        canDownload ? (
+          <Button onClick={exportCsv} disabled={exporting}>
+            <Download aria-hidden="true" />{" "}
+            {exporting ? "Exporting…" : "Export CSV"}
+          </Button>
+        ) : null
       }
     >
       <Card>

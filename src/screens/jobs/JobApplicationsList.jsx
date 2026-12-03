@@ -42,11 +42,13 @@ import {
   salaryRange,
 } from "@/lib/jobApplications";
 import AdminLayout from "../AdminLayout";
+import { useCanDownload } from "@/context/AdminAuthContext";
 
 const selectClass =
   "h-9 rounded-lg border border-input bg-white px-2 text-sm text-foreground";
 
 export default function JobApplicationsList() {
+  const canDownload = useCanDownload();
   const navigate = useNavigate();
   const toast = useToast();
   const positions = useJobPositions();
@@ -131,13 +133,15 @@ export default function JobApplicationsList() {
       title="Job Applications"
       subtitle="Applications from the careers portal. Those who haven't paid the ₹100 form fee yet are marked Fee unpaid."
       action={
-        <Button
-          variant="outline"
-          onClick={exportCsv}
-          disabled={exporting || !data?.total}
-        >
-          <Download /> {exporting ? "Exporting…" : "Export CSV"}
-        </Button>
+        canDownload ? (
+          <Button
+            variant="outline"
+            onClick={exportCsv}
+            disabled={exporting || !data?.total}
+          >
+            <Download /> {exporting ? "Exporting…" : "Export CSV"}
+          </Button>
+        ) : null
       }
     >
       {/* Status tabs with their counts — one click to "everyone shortlisted". */}

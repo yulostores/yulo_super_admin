@@ -13,7 +13,7 @@ import { invoicesApi } from "@/api/invoices.api";
 import { useDebouncedValue } from "@/hooks/admin/useDebouncedValue";
 import { usePagination } from "@/hooks/admin/usePagination";
 import { useInvoiceMeta, useInvoices } from "@/hooks/admin/useInvoices";
-import { useAdminAuth } from "@/context/AdminAuthContext";
+import { useAdminAuth, useCanDownload } from "@/context/AdminAuthContext";
 import { isSuperAdmin } from "@/lib/adminAccess";
 import { saveBlob } from "@/lib/download";
 import { formatDateTime } from "@/lib/format";
@@ -30,6 +30,7 @@ const fieldClass = "mt-1 block h-9 w-full rounded-lg border border-input bg-whit
  * column (Paid / Unpaid / Cancelled); a cancelled invoice's amounts are 0.
  */
 export default function InvoicesList() {
+  const canDownload = useCanDownload();
   const navigate = useNavigate();
   const toast = useToast();
   const meta = useInvoiceMeta();
@@ -99,9 +100,11 @@ export default function InvoicesList() {
               </Link>
             </Button>
           ) : null}
+          {canDownload ? (
           <Button variant="outline" onClick={downloadReport} disabled={exporting}>
             <FileSpreadsheet aria-hidden="true" /> {exporting ? "Downloading…" : "Tax report (Excel)"}
           </Button>
+          ) : null}
           <Button asChild>
             <Link to="/invoices/new">
               <Plus aria-hidden="true" /> New invoice

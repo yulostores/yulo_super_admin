@@ -23,6 +23,7 @@ import { adminApi } from "@/api/admin.api";
 import { dayMonthYear, rupees, todayIso } from "@/lib/payouts";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { useCanDownload } from "@/context/AdminAuthContext";
 
 const MODES = [
   { value: "neft", label: "NEFT" },
@@ -412,6 +413,7 @@ function RangeBar({ from, to, onChange, restaurantId, onRestaurant, extra }) {
 // ── Daily report ─────────────────────────────────────────────────────────────────────────────
 
 export function DailyReportTab() {
+  const canDownload = useCanDownload();
   const toast = useToast();
   const today = todayIso();
   const [from, setFrom] = useState(shift(today, -6));
@@ -454,9 +456,11 @@ export function DailyReportTab() {
             restaurantId={restaurantId}
             onRestaurant={setRestaurantId}
             extra={
-              <Button type="button" variant="outline" onClick={download} disabled={exporting}>
-                <Download /> {exporting ? "Preparing…" : "Download Excel"}
-              </Button>
+              canDownload ? (
+                <Button type="button" variant="outline" onClick={download} disabled={exporting}>
+                  <Download /> {exporting ? "Preparing…" : "Download Excel"}
+                </Button>
+              ) : null
             }
           />
         </CardContent>

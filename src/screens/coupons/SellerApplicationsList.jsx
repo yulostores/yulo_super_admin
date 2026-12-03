@@ -25,10 +25,12 @@ import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { PARTNER_STATUSES, UNPAID_STATUS, partnerStatus } from "@/lib/jobApplications";
 import AdminLayout from "../AdminLayout";
+import { useCanDownload } from "@/context/AdminAuthContext";
 
 const selectClass = "h-9 rounded-lg border border-input bg-white px-2 text-sm text-foreground";
 
 export default function SellerApplicationsList() {
+  const canDownload = useCanDownload();
   const navigate = useNavigate();
   const toast = useToast();
   const [search, setSearch] = useState("");
@@ -80,9 +82,11 @@ export default function SellerApplicationsList() {
       title="Seller Applications"
       subtitle={`Businesses that applied to become Yulo sellers ("Choose your business" on the careers portal). Those who haven't paid the ₹100 form fee are marked Fee unpaid.`}
       action={
-        <Button variant="outline" onClick={exportCsv} disabled={exporting || !data?.total}>
-          <Download /> {exporting ? "Exporting…" : "Export CSV"}
-        </Button>
+        canDownload ? (
+          <Button variant="outline" onClick={exportCsv} disabled={exporting || !data?.total}>
+            <Download /> {exporting ? "Exporting…" : "Export CSV"}
+          </Button>
+        ) : null
       }
     >
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Status">
