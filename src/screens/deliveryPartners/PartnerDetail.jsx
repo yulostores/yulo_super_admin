@@ -58,6 +58,7 @@ import {
   PARTNER_VERIFICATION_VARIANT,
   PAYOUT_STATUS_VARIANT,
   VEHICLE_TYPES,
+  fleetLabel,
 } from "@/lib/constants";
 import ReadOnlyField from "@/components/admin/ReadOnlyField";
 import { fileNameOf, formatRupees, initials } from "@/lib/format";
@@ -991,6 +992,7 @@ export default function PartnerDetail() {
           </>
         }
       >
+        <ReadOnlyField label="Fleet" value={fleetLabel(partner.fleetType)} />
         <ReadOnlyField label="Vehicle Model" value={partner.vehicle?.model} />
         <ReadOnlyField label="Vehicle Number" value={partner.vehicle?.number} />
         <ReadOnlyField

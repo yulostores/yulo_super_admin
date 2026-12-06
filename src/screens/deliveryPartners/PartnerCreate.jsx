@@ -16,6 +16,7 @@ import {
 import { useCreateDeliveryPartner } from "@/hooks/admin/useDeliveryPartners";
 import {
   ACCOUNT_TYPES,
+  FLEET_TYPES,
   GENDERS,
   MAX_UPLOAD_MB,
   VEHICLE_TYPES,
@@ -41,6 +42,7 @@ const EMPTY = {
   emergencyPhone: "",
   aadharNumber: "",
   panNumber: "",
+  fleetType: "",
   vehicleModel: "",
   vehicleNumber: "",
   vehicleType: "",
@@ -174,6 +176,10 @@ export default function PartnerCreate() {
       setError("Full name, email, and phone are required.");
       return;
     }
+    if (!form.fleetType) {
+      setError("Choose the fleet: Veg or Non-veg.");
+      return;
+    }
 
     const fd = new FormData();
     Object.entries(form).forEach(([k, v]) => {
@@ -292,6 +298,24 @@ export default function PartnerCreate() {
             </h2>
           </CardHeader>
           <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="space-y-1.5">
+              <FieldLabel label="Fleet (Veg / Non-veg)" required />
+              <Select
+                value={form.fleetType}
+                onValueChange={(v) => setField("fleetType", v)}
+              >
+                <SelectTrigger aria-label="Fleet">
+                  <SelectValue placeholder="Select Veg or Non-veg" />
+                </SelectTrigger>
+                <SelectContent>
+                  {FLEET_TYPES.map((f) => (
+                    <SelectItem key={f.value} value={f.value}>
+                      {f.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <TextField
               label="Vehicle Model"
               placeholder="Enter vehicle model"

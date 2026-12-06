@@ -129,6 +129,15 @@ export const VEHICLE_TYPES = [
   { value: "non_rto_2_wheeler", label: "Non-RTO 2 Wheeler" },
 ];
 
+// A rider's fleet: Veg = Veg-Only Fleet (veg orders, dedicated bag); Non-veg = Standard Fleet
+// (all orders). The server's values are 'veg' and 'standard'.
+export const FLEET_TYPES = [
+  { value: "veg", label: "Veg (Veg-Only Fleet)" },
+  { value: "standard", label: "Non-veg (Standard Fleet)" },
+];
+export const fleetLabel = (value) =>
+  FLEET_TYPES.find((f) => f.value === value)?.label ?? "Non-veg (Standard Fleet)";
+
 export const ACCOUNT_TYPES = [
   { value: "savings", label: "Savings" },
   { value: "current", label: "Current" },
