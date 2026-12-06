@@ -132,7 +132,7 @@ function RoleDialog({ role, sections, onClose }) {
 function MemberDialog({ member, roles, onClose }) {
   const toast = useToast();
   const editing = !!member;
-  const [form, setForm] = useState({ name: member?.name ?? "", phone: member?.phone ?? "", pin: "", roleId: member?.role?._id ?? "" });
+  const [form, setForm] = useState({ name: member?.name ?? "", employeeId: member?.employeeId ?? "", phone: member?.phone ?? "", pin: "", roleId: member?.role?._id ?? "" });
   const [error, setError] = useState(null);
   const save = useTeamMutation(editing ? teamApi.updateMember : teamApi.createMember);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: k === "pin" ? e.target.value.replace(/\D/g, "").slice(0, 6) : e.target.value }));
@@ -141,12 +141,19 @@ function MemberDialog({ member, roles, onClose }) {
     e.preventDefault();
     setError(null);
     if (form.name.trim().length < 2) return setError("Enter a name");
+    const employeeId = form.employeeId.trim().toUpperCase();
+    // Required for a new account; an older account without one may keep it empty when edited.
+    if ((!editing || employeeId) && !/^[A-Z0-9-]{2,20}$/.test(employeeId)) {
+      return setError("Enter the employee ID: 2 to 20 letters, numbers or dashes, e.g. YS001");
+    }
     if (!editing && !/^\d{10}$/.test(form.phone.replace(/\D/g, "").slice(-10))) return setError("Enter a valid 10-digit mobile number");
     if (!editing && form.pin.length !== 6) return setError("The PIN must be exactly 6 digits");
     if (!form.roleId) return setError("Choose a role");
     try {
       await save.mutateAsync(
-        editing ? { id: member._id, name: form.name.trim(), roleId: form.roleId } : { name: form.name.trim(), phone: form.phone, pin: form.pin, roleId: form.roleId },
+        editing
+          ? { id: member._id, name: form.name.trim(), roleId: form.roleId, ...(employeeId ? { employeeId } : {}) }
+          : { name: form.name.trim(), employeeId, phone: form.phone, pin: form.pin, roleId: form.roleId },
       );
       toast.success(editing ? "Account updated." : "Account created. Share the phone number and PIN with them.");
       onClose();
@@ -161,6 +168,13 @@ function MemberDialog({ member, roles, onClose }) {
         <label className="flex flex-col gap-1.5 text-sm font-semibold">
           Name
           <Input value={form.name} onChange={set("name")} maxLength={80} autoFocus />
+        </label>
+        <label className="flex flex-col gap-1.5 text-sm font-semibold">
+          Employee ID
+          <Input value={form.employeeId} onChange={set("employeeId")} maxLength={20} placeholder="e.g. YS001" className="uppercase" />
+          <span className="text-xs font-normal text-muted-foreground">
+            Unique. A business they refer enters this as its Reference ID on the seller application form.
+          </span>
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-semibold">
           Phone number
@@ -327,6 +341,7 @@ export default function Team() {
             <TableHeader>
               <TableRow className="border-brand-cream/60">
                 <TableHead className="pl-6">Name</TableHead>
+                <TableHead>Employee ID</TableHead>
                 <TableHead>Phone</TableHead>
                 <TableHead>Role</TableHead>
                 <TableHead>Status</TableHead>
@@ -338,6 +353,7 @@ export default function Team() {
               {(members.data ?? []).map((m) => (
                 <TableRow key={m._id}>
                   <TableCell className="pl-6 font-semibold">{m.name}</TableCell>
+                  <TableCell className="font-mono text-sm">{m.employeeId ?? "—"}</TableCell>
                   <TableCell className="text-muted-foreground">{m.phone}</TableCell>
                   <TableCell>{m.role?.name ?? "—"}</TableCell>
                   <TableCell>
@@ -391,7 +407,7 @@ export default function Team() {
               ))}
               {!members.isLoading && !(members.data ?? []).length ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
+                  <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
                     No team accounts yet.
                   </TableCell>
                 </TableRow>

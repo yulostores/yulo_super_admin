@@ -17,10 +17,13 @@ import {
   useAddPartnerApplicationNote,
   usePartnerApplication,
   useSetPartnerApplicationStatus,
+  useSetPartnerApplicationReference,
 } from "@/hooks/admin/usePartnerApplications";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { PARTNER_STATUSES, partnerStatus } from "@/lib/jobApplications";
+import { useAdminAuth } from "@/context/AdminAuthContext";
+import { Input } from "@/components/ui/input";
 import AdminLayout from "../AdminLayout";
 
 function Row({ label, children }) {
@@ -38,6 +41,76 @@ const PhoneLink = ({ number }) =>
       <Phone className="h-3.5 w-3.5" /> {number}
     </a>
   ) : null;
+
+// Who referred the business: the employee ID of a Yulo team member (Team & roles). The applicant
+// may have typed it; the super admin can add, change or remove it. Team accounts only see it.
+function ReferenceCard({ app, toast }) {
+  const { user } = useAdminAuth();
+  const isSuper = user?.role === "admin";
+  const save = useSetPartnerApplicationReference(app._id);
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(app.referenceId ?? "");
+  const [error, setError] = useState(null);
+  useEffect(() => setValue(app.referenceId ?? ""), [app.referenceId]);
+
+  async function submit(e) {
+    e.preventDefault();
+    setError(null);
+    const code = value.trim().toUpperCase();
+    try {
+      await save.mutateAsync(code || null);
+      toast.success(code ? "Reference ID saved." : "Reference ID removed.");
+      setEditing(false);
+    } catch (err) {
+      setError(err?.details?.fieldErrors?.referenceId?.[0] ?? err.message);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2 text-sm">
+      {editing ? (
+        <form onSubmit={submit} className="flex flex-col gap-2">
+          <Input
+            aria-label="Reference ID"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            maxLength={20}
+            placeholder="Employee ID, e.g. YS001"
+            className="uppercase"
+            autoFocus
+          />
+          {error ? <p role="alert" className="text-xs text-brand-maroon">{error}</p> : null}
+          <div className="flex gap-2">
+            <Button type="submit" size="sm" disabled={save.isPending}>{save.isPending ? "Saving…" : "Save"}</Button>
+            <Button type="button" size="sm" variant="outline" onClick={() => { setEditing(false); setValue(app.referenceId ?? ""); setError(null); }}>
+              Cancel
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">Leave it empty and save to remove it.</p>
+        </form>
+      ) : (
+        <>
+          {app.referenceId ? (
+            <div>
+              <p className="font-mono text-base font-semibold">{app.referenceId}</p>
+              <p className="text-muted-foreground">
+                {app.referredBy ? app.referredBy.name : "No team member has this employee ID now"}
+                {app.referenceSetBy === "admin" ? " · added by super admin" : app.referenceSetBy === "applicant" ? " · given by the applicant" : ""}
+              </p>
+            </div>
+          ) : (
+            <p className="text-muted-foreground">No Reference ID.</p>
+          )}
+          {isSuper ? (
+            <Button type="button" size="sm" variant="outline" className="self-start" onClick={() => setEditing(true)}>
+              {app.referenceId ? "Change" : "Add Reference ID"}
+            </Button>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}
 
 export default function SellerApplicationDetail() {
   const { id } = useParams();
@@ -162,6 +235,15 @@ export default function SellerApplicationDetail() {
         </div>
 
         <div className="flex flex-col gap-6">
+          <Card>
+            <CardHeader className="pb-2">
+              <h2 className="font-semibold">Reference</h2>
+            </CardHeader>
+            <CardContent>
+              <ReferenceCard app={app} toast={toast} />
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader className="pb-2">
               <h2 className="font-semibold">Follow-up</h2>

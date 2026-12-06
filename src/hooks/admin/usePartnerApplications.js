@@ -39,3 +39,5 @@ export const useSetPartnerApplicationStatus = (id) =>
   useDetailMutation(id, (body) => adminApi.setPartnerApplicationStatus(id, body));
 export const useAddPartnerApplicationNote = (id) =>
   useDetailMutation(id, (text) => adminApi.addPartnerApplicationNote(id, text));
+export const useSetPartnerApplicationReference = (id) =>
+  useDetailMutation(id, (referenceId) => adminApi.setPartnerApplicationReference(id, referenceId));

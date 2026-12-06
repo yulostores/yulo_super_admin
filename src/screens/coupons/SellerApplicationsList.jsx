@@ -38,6 +38,7 @@ export default function SellerApplicationsList() {
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState("");
   const [follow, setFollow] = useState({ called: "", interest: "", duplicate: "" });
+  const [reference, setReference] = useState("");
   const followUp = useApplicationFollowUp("partner-applications");
   const confirm = useConfirm();
   const askDelete = (a) =>
@@ -62,6 +63,7 @@ export default function SellerApplicationsList() {
     called: follow.called || undefined,
     interest: follow.interest || undefined,
     duplicate: follow.duplicate || undefined,
+    reference: reference || undefined,
   };
   const { data, isLoading, error } = usePartnerApplications({ ...params, page, limit });
   const counts = data?.counts ?? {};
@@ -154,6 +156,24 @@ export default function SellerApplicationsList() {
           placeholder="City"
           className="w-[140px]"
         />
+        <select
+          aria-label="Referred by"
+          value={reference}
+          onChange={(e) => {
+            setReference(e.target.value);
+            setPage(1);
+          }}
+          className={selectClass}
+        >
+          <option value="">Referred by: anyone</option>
+          <option value="any">Has a Reference ID</option>
+          <option value="none">No Reference ID</option>
+          {(data?.employees ?? []).map((e) => (
+            <option key={e.employeeId} value={e.employeeId}>
+              {e.employeeId} · {e.name}
+            </option>
+          ))}
+        </select>
         <FollowUpFilters
           called={follow.called}
           interest={follow.interest}
@@ -176,6 +196,7 @@ export default function SellerApplicationsList() {
                 <TableHead>Category</TableHead>
                 <TableHead>City</TableHead>
                 <TableHead>Owner</TableHead>
+                <TableHead>Reference</TableHead>
                 <TableHead>Employees</TableHead>
                 <TableHead>GST</TableHead>
                 <TableHead>Applied</TableHead>
@@ -201,6 +222,16 @@ export default function SellerApplicationsList() {
                       <div className="font-medium">{a.ownerName}</div>
                       <div className="text-xs text-muted-foreground">{a.phone}</div>
                       <SamePhoneBadge count={a.samePhoneCount} />
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {a.referenceId ? (
+                        <>
+                          <div className="font-mono text-sm font-semibold">{a.referenceId}</div>
+                          <div className="text-xs text-muted-foreground">{a.referredBy?.name ?? "Unknown employee"}</div>
+                        </>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
                     </TableCell>
                     <TableCell className="text-muted-foreground">{a.employees}</TableCell>
                     <TableCell className="text-muted-foreground">{a.hasGst ? "Yes" : "No"}</TableCell>
@@ -229,14 +260,14 @@ export default function SellerApplicationsList() {
               })}
               {!isLoading && data?.applications?.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={9} className="py-10 text-center text-muted-foreground">
+                  <TableCell colSpan={10} className="py-10 text-center text-muted-foreground">
                     No applications match your filters.
                   </TableCell>
                 </TableRow>
               ) : null}
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={9} className="py-10 text-center text-muted-foreground">
+                  <TableCell colSpan={10} className="py-10 text-center text-muted-foreground">
                     Loading…
                   </TableCell>
                 </TableRow>

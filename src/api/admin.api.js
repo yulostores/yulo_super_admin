@@ -140,6 +140,9 @@ export const adminApi = {
     client.patch(`/admin/partner-applications/${id}/status`, body),
   addPartnerApplicationNote: (id, text) =>
     client.post(`/admin/partner-applications/${id}/notes`, { text }),
+  // Who referred the business (an employee ID from Team & roles) — super admin only.
+  setPartnerApplicationReference: (id, referenceId) =>
+    client.patch(`/admin/partner-applications/${id}/reference`, { referenceId }),
   exportPartnerApplications: (params = {}) =>
     client
       .get("/admin/partner-applications/export.csv", { params, responseType: "blob" })
