@@ -31,7 +31,11 @@ vi.mock("@/hooks/admin/useDeliveryPartners", () => ({
   useUpdateDeliveryPartner: () => m.update,
   useVerifyDeliveryPartner: () => m.verify,
   useVerifyPartnerDocument: () => m.verifyDoc,
+  useRecordSecurityFee: () => m.recordFee,
   useMarkPayoutsPaid: () => m.markPaid,
+  useDocumentReviewSummary: () => ({
+    data: { toCheck: 1, rejected: 1, attention: 2, expiringSoon: 0 },
+  }),
 }));
 
 import PartnerDetail from "@/screens/deliveryPartners/PartnerDetail";
@@ -47,6 +51,7 @@ beforeEach(() => {
     "verify",
     "verifyDoc",
     "markPaid",
+    "recordFee",
   ])
     m[k] = mockMutation();
   m.partner = {
@@ -71,6 +76,20 @@ beforeEach(() => {
   };
 });
 
+const DOC_TYPES = [
+  "aadhar_card",
+  "driving_license",
+  "vehicle_rc",
+  "insurance_document",
+  "profile_photo",
+];
+const docs = (overrides = {}) =>
+  DOC_TYPES.map((type) => ({
+    type,
+    url: `https://x/${type}.jpg`,
+    status: overrides[type] ?? "verified",
+  }));
+
 const renderDetail = () =>
   renderScreen(<PartnerDetail />, {
     path: "/delivery-partners/:id",
@@ -78,6 +97,27 @@ const renderDetail = () =>
   });
 
 describe("Delivery partner — KYC approve", () => {
+  beforeEach(() => {
+    m.partner.documents = docs();
+  });
+
+  it("can't approve until every required document is verified (insurance optional)", async () => {
+    m.partner.documents = docs({ insurance_document: "rejected" }).filter(
+      (d) => d.type !== "vehicle_rc",
+    );
+    renderDetail();
+    expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
+    expect(
+      screen.getByText(/Still open: Vehicle RC \(missing\)\./),
+    ).toBeInTheDocument();
+  });
+
+  it("insurance alone doesn't block approval", () => {
+    m.partner.documents = docs({ insurance_document: "rejected" });
+    renderDetail();
+    expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
+  });
+
   it("approves only after confirm", async () => {
     const user = userEvent.setup();
     renderDetail();
@@ -107,6 +147,7 @@ describe("Delivery partner — KYC approve", () => {
 
   it("rejects with the required reason, from the dialog only", async () => {
     const user = userEvent.setup();
+    m.partner.documents = []; // only the KYC Reject button on the page
     renderDetail();
     await user.click(screen.getByRole("button", { name: /Reject/ }));
     expect(m.verify.mutateAsync).not.toHaveBeenCalled();
@@ -154,5 +195,81 @@ describe("Delivery partners — clear pending rider payouts", () => {
     );
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(m.markPaid.mutateAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe("Delivery partner — document review", () => {
+  it("rejecting a document needs a reason, which is sent", async () => {
+    const user = userEvent.setup();
+    m.partner.verificationStatus = "approved";
+    m.partner.documents = docs();
+    renderDetail();
+    const rejectButtons = screen.getAllByTitle("Reject");
+    await user.click(rejectButtons[2]); // vehicle RC
+    const dialog = screen.getByRole("alertdialog", {
+      name: "Reject Ravi Kumar's Vehicle RC?",
+    });
+    expect(
+      within(dialog).getByText(/keeps working, with 3 working days/),
+    ).toBeInTheDocument();
+    const confirm = within(dialog).getByRole("button", {
+      name: "Reject document",
+    });
+    expect(confirm).toBeDisabled();
+    await user.type(within(dialog).getByRole("textbox"), "RC unreadable");
+    await user.click(confirm);
+    expect(m.verifyDoc.mutateAsync).toHaveBeenCalledWith(
+      {
+        docType: "vehicle_rc",
+        status: "rejected",
+        reason: "RC unreadable",
+      },
+      expect.any(Object),
+    );
+  });
+
+  it("shows the saved rejection reason", () => {
+    m.partner.documents = docs({ profile_photo: "rejected" }).map((d) =>
+      d.type === "profile_photo" ? { ...d, rejectionReason: "Blurry" } : d,
+    );
+    renderDetail();
+    expect(screen.getByText("Reason: Blurry")).toBeInTheDocument();
+  });
+});
+
+describe("Delivery partner — food safety fee", () => {
+  it("records a cash payment only after confirm", async () => {
+    const user = userEvent.setup();
+    renderDetail();
+    expect(screen.getByText("Unpaid")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Reference (optional)"), "R-42");
+    await user.click(screen.getByRole("button", { name: "Record payment" }));
+    expect(m.recordFee.mutateAsync).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("alertdialog", {
+      name: "Record Ravi Kumar's food safety fee as paid?",
+    });
+    await user.click(
+      within(dialog).getByRole("button", { name: "Record payment" }),
+    );
+    expect(m.recordFee.mutateAsync).toHaveBeenCalledWith(
+      { method: "cash", reference: "R-42" },
+      expect.any(Object),
+    );
+  });
+
+  it("shows how it was paid", () => {
+    m.partner.securityFee = {
+      status: "paid",
+      amountPaise: 100000,
+      method: "upi",
+      paidAt: "2026-12-10T05:00:00Z",
+      reference: "UTR9",
+    };
+    renderDetail();
+    expect(screen.getByText("Paid")).toBeInTheDocument();
+    expect(screen.getByText(/UPI · .* · Ref UTR9/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Record payment" }),
+    ).not.toBeInTheDocument();
   });
 });

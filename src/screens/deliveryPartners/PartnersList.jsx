@@ -39,6 +39,7 @@ import { usePagination } from "@/hooks/admin/usePagination";
 import { useDebouncedValue } from "@/hooks/admin/useDebouncedValue";
 import {
   useDeliveryPartners,
+  useDocumentReviewSummary,
   useMarkPayoutsPaid,
   usePayoutSummary,
 } from "@/hooks/admin/useDeliveryPartners";
@@ -75,6 +76,8 @@ export default function PartnersList() {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
+  // Riders whose documents need a look: still to check, rejected, or either.
+  const [documents, setDocuments] = useState("all");
   const [period, setPeriod] = useState("weekly");
   const { page, limit, setPage, setLimit } = usePagination(10);
   const debouncedSearch = useDebouncedValue(search);
@@ -82,10 +85,12 @@ export default function PartnersList() {
   const { data, isLoading, error } = useDeliveryPartners({
     search: debouncedSearch || undefined,
     status: status === "all" ? undefined : status,
+    documents: documents === "all" ? undefined : documents,
     page,
     limit,
   });
   const { data: payoutSummary } = usePayoutSummary(period);
+  const { data: docSummary } = useDocumentReviewSummary();
   const markPaid = useMarkPayoutsPaid();
   const confirm = useConfirm();
   const toast = useToast();
@@ -257,6 +262,39 @@ export default function PartnersList() {
                     {s}
                   </SelectItem>
                 ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-medium text-muted-foreground">
+              Documents
+              {docSummary?.attention ? (
+                <span className="ml-1.5 rounded-full bg-brand-orange px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  {docSummary.attention} need attention
+                </span>
+              ) : null}
+            </label>
+            <Select
+              value={documents}
+              onValueChange={(v) => {
+                setDocuments(v);
+                setPage(1);
+              }}
+            >
+              <SelectTrigger className="w-[220px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All riders</SelectItem>
+                <SelectItem value="attention">
+                  To check or rejected ({docSummary?.attention ?? 0})
+                </SelectItem>
+                <SelectItem value="pending">
+                  To check ({docSummary?.toCheck ?? 0})
+                </SelectItem>
+                <SelectItem value="rejected">
+                  Rejected ({docSummary?.rejected ?? 0})
+                </SelectItem>
               </SelectContent>
             </Select>
           </div>

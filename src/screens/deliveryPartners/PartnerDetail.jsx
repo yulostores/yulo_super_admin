@@ -13,6 +13,7 @@ import {
   Phone,
   ShieldCheck,
   Star,
+  Wallet,
   Trash2,
   User,
   XCircle,
@@ -47,6 +48,7 @@ import {
   useUpdateDeliveryPartner,
   useVerifyDeliveryPartner,
   useVerifyPartnerDocument,
+  useRecordSecurityFee,
 } from "@/hooks/admin/useDeliveryPartners";
 import {
   ACCOUNT_TYPES,
@@ -61,7 +63,7 @@ import {
   fleetLabel,
 } from "@/lib/constants";
 import ReadOnlyField from "@/components/admin/ReadOnlyField";
-import { fileNameOf, formatRupees, initials } from "@/lib/format";
+import { fileNameOf, formatDateTime, formatRupees, initials } from "@/lib/format";
 import AdminLayout, {
   formatDate,
   formatNumber,
@@ -443,6 +445,113 @@ function isImageDoc(doc) {
   return doc.type === "profile_photo" || IMAGE_EXTENSIONS.includes(ext ?? "");
 }
 
+// The documents that must be verified before approval (client, 2026-12-10). Insurance is optional.
+const REQUIRED_PARTNER_DOCUMENTS = PARTNER_DOCUMENT_TYPES.filter(
+  (d) => d.type !== "insurance_document",
+);
+
+const FEE_METHOD_LABEL = {
+  online: "Paid in the app",
+  cash: "Cash",
+  upi: "UPI",
+  bank_transfer: "Bank transfer",
+};
+
+// The ₹1,000 food safety fee: unpaid riders can't go online. Paid in the app, or recorded here
+// when the rider paid in cash / UPI / bank transfer (POST /admin/delivery-partners/:id/security-fee).
+function SecurityFeePanel({ partnerId, partner }) {
+  const record = useRecordSecurityFee(partnerId);
+  const confirm = useConfirm();
+  const toast = useToast();
+  const fee = partner.securityFee ?? {};
+  const paid = fee.status === "paid";
+  const name = partner.fullName ?? "this partner";
+  const [method, setMethod] = useState("cash");
+  const [reference, setReference] = useState("");
+
+  const askRecord = () =>
+    confirm.ask({
+      title: `Record ${name}'s food safety fee as paid?`,
+      description: `₹1,000 paid by ${FEE_METHOD_LABEL[method].toLowerCase()}${reference.trim() ? ` (reference ${reference.trim()})` : ""}. ${name} can go online straight away. Only do this once the money has arrived.`,
+      confirmLabel: "Record payment",
+      onConfirm: () =>
+        record.mutateAsync(
+          { method, ...(reference.trim() ? { reference: reference.trim() } : {}) },
+          {
+            onSuccess: () => toast.success(`Fee recorded for ${name}.`),
+            onError: (err) => toast.error(err, "Could not record the fee."),
+          },
+        ),
+    });
+
+  return (
+    <Card>
+      <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
+        <h2 className="flex items-center gap-2 text-base font-bold">
+          <Wallet className="h-4 w-4 text-brand-orange" />
+          Food safety fee
+        </h2>
+        <Badge variant={paid ? "ok" : "danger"}>{paid ? "Paid" : "Unpaid"}</Badge>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {paid ? (
+          <p className="text-sm">
+            {formatRupees((fee.amountPaise ?? 100000) / 100)} ·{" "}
+            {FEE_METHOD_LABEL[fee.method] ?? fee.method} ·{" "}
+            {formatDateTime(fee.paidAt)}
+            {fee.reference ? ` · Ref ${fee.reference}` : ""}
+            {fee.razorpayPaymentId ? ` · ${fee.razorpayPaymentId}` : ""}
+          </p>
+        ) : (
+          <>
+            <p className="text-sm text-muted-foreground">
+              ₹1,000 not paid yet, so {name} can't go online. They can pay in the
+              app, or record a cash / UPI payment here.
+            </p>
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="flex flex-col gap-1.5">
+                <Label className="text-xs text-muted-foreground">Paid by</Label>
+                <Select value={method} onValueChange={setMethod}>
+                  <SelectTrigger className="w-[160px]" aria-label="Paid by">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="cash">Cash</SelectItem>
+                    <SelectItem value="upi">UPI</SelectItem>
+                    <SelectItem value="bank_transfer">Bank transfer</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="fee-ref" className="text-xs text-muted-foreground">
+                  Reference (optional)
+                </Label>
+                <Input
+                  id="fee-ref"
+                  value={reference}
+                  onChange={(e) => setReference(e.target.value)}
+                  placeholder="Receipt no. / UTR"
+                  className="w-[200px]"
+                />
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                disabled={record.isPending}
+                onClick={askRecord}
+                className="bg-brand-orange text-white hover:brightness-105"
+              >
+                Record payment
+              </Button>
+            </div>
+          </>
+        )}
+      </CardContent>
+      {confirm.dialog}
+    </Card>
+  );
+}
+
 // PATCH /admin/delivery-partners/:id/verify — the KYC decision, separate from
 // the duty `status` select in the header. `notes` is required by the server for
 // anything other than an outright approval.
@@ -454,6 +563,14 @@ function VerificationPanel({ partnerId, partner }) {
   const current = partner.verificationStatus ?? "pending_documents";
   const approved = current === "approved";
   const name = partner.fullName ?? "this partner";
+  // Approval needs every required document verified (the server answers 409 otherwise).
+  // Insurance is optional and never blocks.
+  const notVerified = REQUIRED_PARTNER_DOCUMENTS.filter(
+    ({ type }) => (partner.documents ?? []).find((d) => d.type === type)?.status !== "verified",
+  ).map(({ type }) => {
+    const doc = (partner.documents ?? []).find((d) => d.type === type);
+    return `${DOC_LABELS[type] ?? type} (${doc ? doc.status ?? "pending" : "missing"})`;
+  });
 
   // Every KYC decision goes through a confirm; reject and resubmission also take the note
   // the server requires (shown to the partner).
@@ -530,12 +647,19 @@ function VerificationPanel({ partnerId, partner }) {
           <p className="text-sm text-brand-maroon">{verify.error.message}</p>
         ) : null}
 
+        {!approved && notVerified.length ? (
+          <p className="rounded-lg bg-status-warn-bg px-3 py-2 text-sm">
+            Verify every document before approving. Still open: {notVerified.join(", ")}.
+          </p>
+        ) : null}
+
         <div className="flex flex-wrap gap-2">
           {!approved ? (
             <Button
               type="button"
               size="sm"
-              disabled={verify.isPending}
+              disabled={verify.isPending || notVerified.length > 0}
+              title={notVerified.length ? "Verify every document first" : undefined}
               onClick={askApprove}
               className="gap-1.5 bg-brand-orange text-white hover:brightness-105"
             >
@@ -662,19 +786,40 @@ export default function PartnerDetail() {
   function askDocument(doc, decision) {
     const label = DOC_LABELS[doc.type] ?? doc.type;
     const verifying = decision === "verified";
+    const required = REQUIRED_PARTNER_DOCUMENTS.some((d) => d.type === doc.type);
+    const status = partner.verificationStatus;
+    let rejectText = `${name} is told why and has to upload it again.`;
+    if (!required) {
+      rejectText = `${label} is optional: ${name} is only told why, and keeps working.`;
+    } else if (status === "approved") {
+      rejectText = `${name} is told why and keeps working, with 3 working days to upload a new ${label.toLowerCase()}. After that they go offline until they do.`;
+    } else if (status === "under_review") {
+      rejectText = `${name}'s application goes back to them to upload a new ${label.toLowerCase()}.`;
+    }
     confirm.ask({
       title: `${verifying ? "Verify" : "Reject"} ${name}'s ${label}?`,
       description: verifying
         ? "Marks the document as verified. Check it against the partner's details first."
-        : "Marks the document as rejected, so the partner has to upload it again.",
+        : rejectText,
+      requireReason: !verifying,
+      reasonLabel: "Why is it rejected? The rider sees this.",
+      reasonPlaceholder: "e.g. Photo is blurry, policy number not readable",
       confirmLabel: verifying ? "Verify document" : "Reject document",
       tone: verifying ? undefined : "danger",
-      onConfirm: () =>
+      onConfirm: (reason) =>
         verifyDoc.mutateAsync(
-          { docType: doc.type, status: decision },
+          { docType: doc.type, status: decision, reason },
           {
-            onSuccess: () =>
-              toast.success(`${label} ${verifying ? "verified" : "rejected"}.`),
+            onSuccess: (res) => {
+              const out = res?.data?.data;
+              toast.success(
+                verifying
+                  ? `${label} verified.`
+                  : out?.outcome === "deadline"
+                    ? `${label} rejected. ${name} has until ${formatDateTime(out.reuploadBy)} to upload a new one.`
+                    : `${label} rejected.`,
+              );
+            },
             onError: (err) => toast.error(err, "Could not update the document."),
           },
         ),
@@ -787,6 +932,7 @@ export default function PartnerDetail() {
       </Card>
 
       <VerificationPanel partnerId={id} partner={partner} />
+      <SecurityFeePanel partnerId={id} partner={partner} />
       <PayoutDetails partnerId={id} partnerName={partner.fullName} />
       <DeliveryAssignments partnerId={id} partnerName={partner.fullName} />
 
@@ -1100,6 +1246,18 @@ export default function PartnerDetail() {
                   ) : null}
                 </div>
               </div>
+              {doc.status === "rejected" && doc.rejectionReason ? (
+                <p className="mt-1.5 text-xs text-brand-maroon">
+                  Reason: {doc.rejectionReason}
+                </p>
+              ) : null}
+              {doc.status === "rejected" && doc.reuploadBy ? (
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {new Date(doc.reuploadBy) < new Date()
+                    ? "Re-upload overdue — rider is offline"
+                    : `Re-upload by ${formatDateTime(doc.reuploadBy)}`}
+                </p>
+              ) : null}
             </div>
           ))}
           {(partner.documents ?? []).length === 0 ? (
