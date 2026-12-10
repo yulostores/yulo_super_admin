@@ -32,6 +32,7 @@ import {
   TrendingUp,
   Truck,
   Users,
+  FileCheck,
 } from "lucide-react";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -48,6 +49,7 @@ import { BRAND_NAME, BRAND_SUFFIX, PORTAL_NAME } from "@/lib/brand";
 import { useAdminAuth } from "@/context/AdminAuthContext";
 import { useConfirm } from "@/components/admin/useConfirm";
 import { useOpenTicketCount } from "@/hooks/admin/useTickets";
+import { useDocumentReviewSummary } from "@/hooks/admin/useDeliveryPartners";
 import { canOpen } from "@/lib/adminAccess";
 
 const NAV = [
@@ -67,6 +69,8 @@ const NAV = [
   // Weekly restaurant payouts (manual release) and the payment issues raised about them.
   { to: "/payouts", label: "Restaurant Payouts", icon: CreditCard },
   { to: "/delivery-partners", label: "Delivery Partners", icon: Truck },
+  // Rider documents uploaded and not checked yet; the badge counts them.
+  { to: "/delivery-partners/documents", label: "Documents to check", icon: FileCheck, countKey: "riderDocuments" },
   { to: "/tickets", label: "Support & Tickets", icon: Headset },
   // Applications from the careers portal (yulo_careers).
   { to: "/job-applications", label: "Job Applications", icon: Briefcase },
@@ -231,12 +235,18 @@ export default function AdminLayout({
 }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const isActive = (item) =>
-    item.exact ? pathname === item.to : pathname.startsWith(item.to);
   const { user } = useAdminAuth();
   const canTickets = canOpen(user, "/tickets");
   const openTickets = useOpenTicketCount({ enabled: canTickets });
   const nav = visibleNav(user);
+  // The most specific item wins: /delivery-partners/documents lights up only "Documents to
+  // check", not "Delivery Partners" too.
+  const matches = (item) =>
+    item.to && (item.exact ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`));
+  const best = nav.filter(matches).sort((a, b) => b.to.length - a.to.length)[0];
+  const isActive = (item) => item === best;
+  const docSummary = useDocumentReviewSummary({ enabled: canOpen(user, "/delivery-partners") });
+  const counts = { riderDocuments: docSummary.data?.toCheck ?? 0 };
   // Phones and tablets (below lg): the sidebar is a drawer behind the menu button. It closes on
   // every page change, on Escape and on a tap outside it.
   const [navOpen, setNavOpen] = useState(false);
@@ -334,7 +344,18 @@ export default function AdminLayout({
                     className="h-[18px] w-[18px] shrink-0"
                     strokeWidth={1.9}
                   />
-                  {item.label}
+                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  {item.countKey && counts[item.countKey] > 0 ? (
+                    <span
+                      className={cn(
+                        "grid h-5 min-w-[20px] place-items-center rounded-full px-1.5 text-[11px] font-bold",
+                        active ? "bg-white text-brand-orange" : "bg-brand-orange text-white",
+                      )}
+                      aria-label={`${counts[item.countKey]} to check`}
+                    >
+                      {counts[item.countKey] > 99 ? "99+" : counts[item.countKey]}
+                    </span>
+                  ) : null}
                 </button>
               );
             })}

@@ -206,10 +206,22 @@ export const adminApi = {
   // Partner documents are addressed by `type` (aadhar_card, driving_license,
   // …), not by _id — their subschema is { _id: false } and re-uploads replace
   // by type, so type is the stable identifier. Stores differ: those use docId.
-  verifyPartnerDocument: (id, docType, status) =>
+  // A rejection needs `reason` (shown to the rider). Rejecting any required
+  // document of an approved rider pauses them (resubmission_required, offline).
+  verifyPartnerDocument: (id, docType, status, reason) =>
     client.patch(`/admin/delivery-partners/${id}/documents/${docType}/verify`, {
       status,
+      ...(reason ? { reason } : {}),
     }),
+  // "Documents to check": { toCheck: [rider + pendingDocuments], waiting: [rider + rejectedDocuments, reuploadBy, overdue] }.
+  getDocumentReviewQueue: () =>
+    client.get("/admin/delivery-partners/document-review"),
+  // { toCheck, rejected, attention, waitingReupload } — sidebar badge and riders list.
+  getDocumentReviewSummary: () =>
+    client.get("/admin/delivery-partners/document-review/summary"),
+  // ₹1,000 food safety fee paid outside the app: { method: cash | upi | bank_transfer, reference?, note? }.
+  recordSecurityFee: (id, body) =>
+    client.post(`/admin/delivery-partners/${id}/security-fee`, body),
 
   // ── Fleet Change Requests ────────────────────────────────────────────
   listFleetChangeRequests: (params = {}) =>

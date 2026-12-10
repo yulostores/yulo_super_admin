@@ -143,9 +143,39 @@ export function useVerifyDeliveryPartner(id) {
 export function useVerifyPartnerDocument(id) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ docType, status }) =>
-      adminApi.verifyPartnerDocument(id, docType, status),
-    onSuccess: () => qc.invalidateQueries({ queryKey: partnerKeys.detail(id) }),
+    mutationFn: ({ docType, status, reason }) =>
+      adminApi.verifyPartnerDocument(id, docType, status, reason),
+    // A rejection can pause the rider, and either decision changes the review queue.
+    onSuccess: () => qc.invalidateQueries({ queryKey: partnerKeys.all }),
+  });
+}
+
+// Records the food safety fee as paid in cash / UPI / bank transfer.
+export function useRecordSecurityFee(id) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body) => adminApi.recordSecurityFee(id, body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: partnerKeys.all }),
+  });
+}
+
+// The "Documents to check" page.
+export function useDocumentReviewQueue() {
+  return useQuery({
+    queryKey: [...partnerKeys.all, "document-review"],
+    queryFn: () => adminApi.getDocumentReviewQueue().then((r) => r.data.data),
+    refetchInterval: 60_000,
+  });
+}
+
+// Counts for the sidebar badge (documents uploaded and not checked yet) and the riders list.
+export function useDocumentReviewSummary({ enabled = true } = {}) {
+  return useQuery({
+    enabled,
+    queryKey: [...partnerKeys.all, "document-review", "summary"],
+    queryFn: () => adminApi.getDocumentReviewSummary().then((r) => r.data.data),
+    staleTime: 60_000,
+    refetchInterval: 60_000,
   });
 }
 
