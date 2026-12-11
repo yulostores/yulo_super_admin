@@ -131,6 +131,18 @@ function GenerateWeekModal({ open, weekStart, onClose }) {
   );
 }
 
+// Restaurant charges the super admin picks from (client, 11 Dec 2026) — same keys as the
+// server's config/transactions.config.js.
+const PENALTY_CATEGORIES = [
+  { value: "late_preparation", label: "Late preparation" },
+  { value: "restaurant_cancelled", label: "Order cancelled by restaurant" },
+  { value: "wrong_or_missing_item", label: "Wrong or missing item" },
+  { value: "quality_complaint", label: "Food quality complaint" },
+  { value: "policy_violation", label: "Policy violation" },
+  { value: "other", label: "Other" },
+];
+const QR_STAND_PRICE_PAISE = 25000;
+
 function AdjustmentModal({ open, restaurant, onClose }) {
   const toast = useToast();
   const adjust = useAddSettlementAdjustment();
@@ -140,6 +152,8 @@ function AdjustmentModal({ open, restaurant, onClose }) {
   const [kind, setKind] = useState("correction");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  const [category, setCategory] = useState("");
+  const [quantity, setQuantity] = useState("1");
 
   useEffect(() => {
     if (!open) return;
@@ -148,15 +162,21 @@ function AdjustmentModal({ open, restaurant, onClose }) {
     setKind("correction");
     setAmount("");
     setNote("");
+    setCategory("");
+    setQuantity("1");
   }, [open, restaurant]);
 
-  // A penalty is always a debit (no GST).
+  // A penalty and a QR stand are always debits (taken from the payout).
   useEffect(() => {
-    if (kind === "penalty") setDirection("debit");
+    if (kind === "penalty" || kind === "qr_stand") setDirection("debit");
   }, [kind]);
 
+  const isQr = kind === "qr_stand";
+  const qty = Number(quantity);
+  const qtyError = isQr && (!Number.isInteger(qty) || qty < 1 || qty > 100) ? "Enter 1 to 100 stands." : null;
+  const qrPaise = isQr && !qtyError ? qty * QR_STAND_PRICE_PAISE + Math.round((qty * QR_STAND_PRICE_PAISE * 18) / 100) : 0;
   const rupeesValue = Number(amount);
-  const amountPaise = Math.round(rupeesValue * 100);
+  const amountPaise = isQr ? qrPaise : Math.round(rupeesValue * 100);
   const amountError =
     amount === ""
       ? null
@@ -168,17 +188,25 @@ function AdjustmentModal({ open, restaurant, onClose }) {
             ? "Up to two decimals."
             : null;
   const valid =
-    restaurantId && amount !== "" && !amountError && note.trim().length >= 3;
+    restaurantId &&
+    note.trim().length >= 3 &&
+    (isQr ? !qtyError : amount !== "" && !amountError) &&
+    (kind !== "penalty" || category);
 
   async function confirm() {
     try {
-      await adjust.mutateAsync({
-        restaurantId,
-        amountPaise,
-        direction,
-        kind,
-        note: note.trim(),
-      });
+      await adjust.mutateAsync(
+        isQr
+          ? { restaurantId, kind, quantity: qty, note: note.trim() }
+          : {
+              restaurantId,
+              amountPaise,
+              direction,
+              kind,
+              ...(kind === "penalty" ? { category } : {}),
+              note: note.trim(),
+            },
+      );
       toast.success(
         `${direction === "credit" ? "Credit" : "Debit"} of ${rupees(amountPaise)} added to the next statement`,
       );
@@ -205,7 +233,7 @@ function AdjustmentModal({ open, restaurant, onClose }) {
       // Lands on a statement and can't be edited afterwards — confirm the typed amount.
       review={{
         title: `Add a ${rupees(amountPaise)} ${direction} to ${restaurantName}?`,
-        description: `${kind === "penalty" ? "Penalty" : "Correction"} — ${direction === "credit" ? "paid to the restaurant" : "deducted from the restaurant's payout"} on its next statement. Reason: "${note.trim()}". It can't be edited afterwards; only an opposite adjustment undoes it.`,
+        description: `${isQr ? `${qty} QR code stand(s) × ₹250 + 18% GST` : kind === "penalty" ? `Penalty (${PENALTY_CATEGORIES.find((c) => c.value === category)?.label ?? ""})` : "Correction"} — ${direction === "credit" ? "paid to the restaurant" : "deducted from the restaurant's payout"} on its next statement. Reason: "${note.trim()}". It can't be edited afterwards; only an opposite adjustment undoes it.`,
         confirmLabel: `Add ${direction}`,
         tone: direction === "debit" ? "danger" : undefined,
       }}
@@ -241,6 +269,7 @@ function AdjustmentModal({ open, restaurant, onClose }) {
             <SelectContent>
               <SelectItem value="correction">Correction</SelectItem>
               <SelectItem value="penalty">Penalty</SelectItem>
+              <SelectItem value="qr_stand">QR code stand</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -249,7 +278,7 @@ function AdjustmentModal({ open, restaurant, onClose }) {
           <Select
             value={direction}
             onValueChange={setDirection}
-            disabled={kind === "penalty"}
+            disabled={kind === "penalty" || isQr}
           >
             <SelectTrigger className="h-12 w-full text-base font-normal">
               <SelectValue />
@@ -263,6 +292,43 @@ function AdjustmentModal({ open, restaurant, onClose }) {
           </Select>
         </div>
       </div>
+      {kind === "penalty" ? (
+        <div className="space-y-2">
+          <Label>Penalty category</Label>
+          <Select value={category} onValueChange={setCategory}>
+            <SelectTrigger aria-label="Penalty category" className="h-12 w-full text-base font-normal">
+              <SelectValue placeholder="Choose a category" />
+            </SelectTrigger>
+            <SelectContent>
+              {PENALTY_CATEGORIES.map((c) => (
+                <SelectItem key={c.value} value={c.value}>
+                  {c.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      ) : null}
+      {isQr ? (
+        <div className="space-y-2">
+          <Label htmlFor="adjust-qty">Number of stands</Label>
+          <Input
+            id="adjust-qty"
+            inputMode="numeric"
+            value={quantity}
+            onChange={(e) => setQuantity(e.target.value.trim())}
+          />
+          {qtyError ? (
+            <p role="alert" className="text-sm text-pay-danger">
+              {qtyError}
+            </p>
+          ) : (
+            <p className="text-sm text-pay-ink2">
+              {qty} × ₹250 + 18% GST = <span className="font-semibold">{rupees(qrPaise)}</span>, taken from the restaurant's payout.
+            </p>
+          )}
+        </div>
+      ) : (
       <div className="space-y-2">
         <Label htmlFor="adjust-amount">Amount (₹)</Label>
         <Input
@@ -278,8 +344,9 @@ function AdjustmentModal({ open, restaurant, onClose }) {
           </p>
         ) : null}
       </div>
+      )}
       <div className="space-y-2">
-        <Label htmlFor="adjust-note">Reason</Label>
+        <Label htmlFor="adjust-note">{kind === "penalty" ? "Why the money is deducted" : "Reason"}</Label>
         <Textarea
           id="adjust-note"
           value={note}

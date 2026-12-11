@@ -128,3 +128,13 @@ export function useCanDownload() {
   if (!ctx) return true;
   return ctx.user?.role === "admin";
 }
+
+/**
+ * Money entries (expenses, GST payments, penalties, QR stands…) are typed in by the super admin
+ * only (client, 11 Dec 2026); the API refuses team accounts too.
+ */
+export function useIsSuperAdmin() {
+  const ctx = useContext(AdminAuthContext);
+  if (!ctx) return true;
+  return ctx.user?.role === "admin";
+}

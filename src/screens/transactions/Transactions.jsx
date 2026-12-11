@@ -1,6 +1,9 @@
-// Transactions (/transactions) — GET /api/admin/transactions.
+// Transactions (/transactions). Three views over the same dates:
+//   Summary      — Inward / Outward / Net / Cash in hand (TransactionsSummary.jsx)
+//   All payments — GET /api/admin/transactions (below)
+//   Entries      — the super admin's expenses, GST payments and other money entries
 //
-// One ledger of every payment that came in (orders, dine-in bills, seller plans, SMS credits,
+// All payments: one ledger of every payment that came in (orders, dine-in bills, seller plans, SMS credits,
 // job application fees, unmatched payments) and every payment that went out (refunds, restaurant
 // payouts, rider payouts), newest first. Filter by date (India time), direction, type and a search
 // over names and references; totals cover the whole filter, not just the page. "Download Excel"
@@ -25,6 +28,8 @@ import { saveBlob } from "@/lib/download";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import AdminLayout from "../AdminLayout";
+import TransactionsSummary from "./TransactionsSummary";
+import FinanceEntries from "./FinanceEntries";
 import { useCanDownload } from "@/context/AdminAuthContext";
 
 const selectClass = "h-9 rounded-lg border border-input bg-white px-2 text-sm text-foreground";
@@ -42,6 +47,12 @@ function presets(today) {
     { label: "All time", from: "", to: "" },
   ];
 }
+
+const VIEWS = [
+  { value: "summary", label: "Summary" },
+  { value: "payments", label: "All payments" },
+  { value: "entries", label: "Entries" },
+];
 
 const DIRECTIONS = [
   { value: "", label: "In & out" },
@@ -72,12 +83,13 @@ export default function Transactions() {
   const [kind, setKind] = useState("");
   const [search, setSearch] = useState("");
   const [exporting, setExporting] = useState(false);
+  const [view, setView] = useState("summary");
   const q = useDebouncedValue(search.trim());
   const { page, limit, setPage, setLimit } = usePagination(25);
 
   const badRange = from && to && to < from;
   const filters = { from, to, direction, kind, q };
-  const { data, isLoading, isFetching, isError, error } = useTransactions({ ...filters, page, limit });
+  const { data, isLoading, isFetching, isError, error } = useTransactions({ ...filters, page, limit }, { enabled: view === "payments" && !badRange });
   const totals = data?.totals;
   const rows = data?.transactions ?? [];
 
@@ -110,8 +122,27 @@ export default function Transactions() {
   return (
     <AdminLayout
       title="Transactions"
-      subtitle="Every payment in and out — orders, dine-in bills, seller plans, SMS credits, job fees, refunds and payouts."
+      subtitle="Inward, outward and cash in hand — and every payment in and out, with the money entries typed in by the super admin."
     >
+      <div role="tablist" aria-label="Transactions view" className="flex w-fit gap-1 rounded-xl border border-brand-cream bg-white p-1">
+        {VIEWS.map((v) => (
+          <button
+            key={v.value}
+            type="button"
+            role="tab"
+            aria-selected={view === v.value}
+            onClick={() => setView(v.value)}
+            className={cn(
+              "rounded-lg px-4 py-1.5 text-sm font-semibold transition",
+              view === v.value ? "bg-brand-orange text-white" : "text-brand-ink2 hover:bg-brand-hover",
+            )}
+          >
+            {v.label}
+          </button>
+        ))}
+      </div>
+
+      {view === "payments" ? (
       <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Total
           label="Money in (through Yulo)"
@@ -138,6 +169,7 @@ export default function Transactions() {
           sub="Collected by restaurants & riders, not Yulo"
         />
       </section>
+      ) : null}
 
       <Card>
         <CardContent className="space-y-3 p-4">
@@ -167,6 +199,8 @@ export default function Transactions() {
               To
               <Input type="date" value={to} min={from || undefined} max={today} onChange={(e) => update(setTo)(e.target.value)} className="w-40" />
             </label>
+            {view === "payments" ? (
+            <>
             <select aria-label="Direction" value={direction} onChange={(e) => update(setDirection)(e.target.value)} className={selectClass}>
               {DIRECTIONS.map((d) => (
                 <option key={d.value || "all"} value={d.value}>
@@ -197,12 +231,19 @@ export default function Transactions() {
               {exporting ? "Preparing…" : "Download Excel"}
             </Button>
             ) : null}
+            </>
+            ) : null}
           </div>
           {badRange ? <p className="text-sm text-brand-maroon">The "To" date must be on or after the "From" date.</p> : null}
           {isError && !badRange ? <p className="text-sm text-brand-maroon">Failed to load: {error.message}</p> : null}
         </CardContent>
       </Card>
 
+      {view === "summary" && !badRange ? <TransactionsSummary from={from} to={to} /> : null}
+      {view === "entries" && !badRange ? <FinanceEntries from={from} to={to} /> : null}
+
+      {view === "payments" ? (
+      <>
       <Card className={cn(isFetching && !isLoading && "opacity-70 transition-opacity")}>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
@@ -276,6 +317,8 @@ export default function Transactions() {
         onPageSizeChange={setLimit}
         pageSizeOptions={[25, 50, 100]}
       />
+      </>
+      ) : null}
     </AdminLayout>
   );
 }

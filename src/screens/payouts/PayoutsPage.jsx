@@ -63,6 +63,7 @@ import {
 } from "@/lib/payouts";
 import AdminLayout from "../AdminLayout";
 import { MoreMenu } from "./MaintenanceTools";
+import { useIsSuperAdmin } from "@/context/AdminAuthContext";
 import LiveTab from "./LiveTab";
 import {
   Banner,
@@ -932,6 +933,7 @@ export default function PayoutsPage() {
     (r) => r.transfer?.status === "scheduled",
   );
 
+  const isSuperAdmin = useIsSuperAdmin();
   const action = (
     <div className="flex shrink-0 items-center gap-3 font-pay">
       <Button
@@ -993,6 +995,8 @@ export default function PayoutsPage() {
       ) : null}
       {/* Generate week defaults to the week on screen (Weekly batch), else last week. */}
       {/* No weekly generation any more — restaurants are paid from Balances & pay. */}
+      {/* Penalties, QR code stands and corrections, taken from (or added to) a restaurant's balance. */}
+      {isSuperAdmin ? <MoreMenu allowGenerate={false} /> : null}
     </div>
   );
 

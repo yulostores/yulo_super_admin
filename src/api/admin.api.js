@@ -9,6 +9,14 @@ export const adminApi = {
   // direction ("in" | "out"), kind, q, page, limit.
   getTransactions: (params = {}) => client.get("/admin/transactions", { params }),
   getTransactionsSummary: () => client.get("/admin/transactions/summary"),
+  // Inward / Outward / Net / Cash in hand for a date range (from, to: YYYY-MM-DD, IST).
+  getTransactionsOverview: (params = {}) => client.get("/admin/transactions/overview", { params }),
+  // The super admin's money entries: expenses, GST payments, money received, bank
+  // corrections, opening balance. params: kind, from, to, includeVoided, page, limit.
+  getFinanceEntries: (params = {}) => client.get("/admin/transactions/entries", { params }),
+  createFinanceEntry: (body) => client.post("/admin/transactions/entries", body),
+  voidFinanceEntry: (id, reason) => client.post(`/admin/transactions/entries/${id}/void`, { reason }),
+  syncRazorpaySettlements: (days = 30) => client.post("/admin/transactions/razorpay-settlements/sync", { days }),
   // Paying restaurants any day, in full or in part (/admin/finance/restaurant-payouts/*).
   getRestaurantBalances: (params = {}) => client.get("/admin/finance/restaurant-payouts/balances", { params }),
   getRestaurantBalance: (restaurantId) => client.get(`/admin/finance/restaurant-payouts/balances/${restaurantId}`),
@@ -316,7 +324,8 @@ export const adminApi = {
   // Maintenance (the Monday scheduler normally generates statements).
   generateSettlements: (weekStart) =>
     client.post("/admin/finance/settlements/generate", { weekStart }),
-  // body: { restaurantId, amountPaise, direction: credit|debit, kind: correction|penalty, note }
+  // body: { restaurantId, amountPaise, direction: credit|debit, kind: correction|penalty|qr_stand,
+  //         category (penalty), quantity (qr_stand — the server prices it), note }
   addSettlementAdjustment: (body) =>
     client.post("/admin/finance/settlements/adjustments", body),
 
