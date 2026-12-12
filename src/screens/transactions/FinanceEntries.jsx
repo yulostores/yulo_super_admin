@@ -15,7 +15,8 @@ import ConfirmDialog from "@/components/admin/ConfirmDialog";
 import PaginationBar from "@/components/admin/PaginationBar";
 import { useToast } from "@/components/admin/Toaster";
 import { paiseToRupees } from "@/components/admin/transactions";
-import { useCreateFinanceEntry, useFinanceEntries, useVoidFinanceEntry } from "@/hooks/admin/useTransactions";
+import { useCreateFinanceEntry, useFinanceEntries, useVoidFinanceEntry, useYuloBankAccounts } from "@/hooks/admin/useTransactions";
+import { BankAccounts, OtherRazorpayPayments } from "./BankAndRazorpay";
 import { useIsSuperAdmin } from "@/context/AdminAuthContext";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -78,11 +79,12 @@ function Field({ label, error, children, htmlFor }) {
 function AddEntryDialog({ open, onClose }) {
   const toast = useToast();
   const create = useCreateFinanceEntry();
+  const { data: accounts = [] } = useYuloBankAccounts();
   const [f, setF] = useState({});
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
 
   useEffect(() => {
-    if (open) setF({ kind: "expense", date: istToday(), amount: "", gst: "0", category: "", mode: "bank", reference: "", note: "", direction: "in" });
+    if (open) setF({ kind: "expense", date: istToday(), amount: "", gst: "0", category: "", mode: "bank", reference: "", note: "", direction: "in", accountId: "" });
   }, [open]);
 
   const k = f.kind;
@@ -103,6 +105,7 @@ function AddEntryDialog({ open, onClose }) {
     if (k === "gst_payment") Object.assign(body, { mode: f.mode });
     if (k === "money_received") Object.assign(body, { category: f.category, mode: f.mode });
     if (k === "bank_correction") Object.assign(body, { direction: f.direction });
+    if (f.accountId && f.mode !== "cash") body.accountId = f.accountId;
     try {
       await create.mutateAsync(body);
       toast.success(`${KIND_LABEL[k]} of ${paiseToRupees(total)} saved.`);
@@ -176,6 +179,21 @@ function AddEntryDialog({ open, onClose }) {
               <option value="out">Subtract from bank balance</option>
             </select>
           </Field>
+        ) : null}
+        {accounts.length > 0 && !((k === "expense" || k === "gst_payment" || k === "money_received") && f.mode === "cash") ? (
+          <div className="col-span-2">
+            <Field label="Bank account" htmlFor="entry-account">
+              <select id="entry-account" className={selectClass} value={f.accountId ?? ""} onChange={set("accountId")}>
+                <option value="">The account primary on that date</option>
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.label}
+                    {a.isPrimary ? " (primary)" : ""}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
         ) : null}
         {k !== "opening_balance" ? (
           <div className="col-span-2">
@@ -305,6 +323,11 @@ export default function FinanceEntries({ from, to }) {
         </CardContent>
       </Card>
       <PaginationBar page={data?.page ?? page} pages={data?.pages} total={data?.total} onPageChange={setPage} itemLabel="entries" />
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_2fr]">
+        <BankAccounts />
+        <OtherRazorpayPayments from={from} to={to} />
+      </div>
 
       <AddEntryDialog open={adding} onClose={() => setAdding(false)} />
       <ConfirmDialog

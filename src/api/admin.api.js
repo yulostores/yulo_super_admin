@@ -16,7 +16,16 @@ export const adminApi = {
   getFinanceEntries: (params = {}) => client.get("/admin/transactions/entries", { params }),
   createFinanceEntry: (body) => client.post("/admin/transactions/entries", body),
   voidFinanceEntry: (id, reason) => client.post(`/admin/transactions/entries/${id}/void`, { reason }),
-  syncRazorpaySettlements: (days = 30) => client.post("/admin/transactions/razorpay-settlements/sync", { days }),
+  // Pulls Razorpay's payments and settlements since the opening-balance date.
+  syncRazorpaySettlements: () => client.post("/admin/transactions/razorpay-settlements/sync", {}),
+  // Razorpay payments with no Yulo record (trial payments); the super admin describes them.
+  getOtherRazorpayPayments: (params = {}) => client.get("/admin/transactions/razorpay-payments", { params }),
+  describeRazorpayPayment: (paymentId, description) =>
+    client.patch(`/admin/transactions/razorpay-payments/${paymentId}`, { description }),
+  // Yulo's own bank accounts; one is primary.
+  getYuloBankAccounts: () => client.get("/admin/transactions/bank-accounts"),
+  addYuloBankAccount: (body) => client.post("/admin/transactions/bank-accounts", body),
+  makeYuloBankAccountPrimary: (id) => client.post(`/admin/transactions/bank-accounts/${id}/primary`),
   // Paying restaurants any day, in full or in part (/admin/finance/restaurant-payouts/*).
   getRestaurantBalances: (params = {}) => client.get("/admin/finance/restaurant-payouts/balances", { params }),
   getRestaurantBalance: (restaurantId) => client.get(`/admin/finance/restaurant-payouts/balances/${restaurantId}`),

@@ -61,4 +61,30 @@ export const useCreateFinanceEntry = () =>
 export const useVoidFinanceEntry = () =>
   useTransactionsWrite(({ id, reason }) => adminApi.voidFinanceEntry(id, reason).then((r) => r.data.data.entry));
 export const useSyncRazorpaySettlements = () =>
-  useTransactionsWrite((days) => adminApi.syncRazorpaySettlements(days).then((r) => r.data.data));
+  useTransactionsWrite(() => adminApi.syncRazorpaySettlements().then((r) => r.data.data));
+
+export function useOtherRazorpayPayments(params = {}) {
+  const p = clean(params);
+  return useQuery({
+    queryKey: ["admin", "transactions", "razorpay-payments", p],
+    queryFn: () => adminApi.getOtherRazorpayPayments(p).then((r) => r.data.data),
+    placeholderData: keepPreviousData,
+    staleTime: 15_000,
+  });
+}
+export const useDescribeRazorpayPayment = () =>
+  useTransactionsWrite(({ paymentId, description }) =>
+    adminApi.describeRazorpayPayment(paymentId, description).then((r) => r.data.data.payment),
+  );
+
+export function useYuloBankAccounts() {
+  return useQuery({
+    queryKey: ["admin", "transactions", "bank-accounts"],
+    queryFn: () => adminApi.getYuloBankAccounts().then((r) => r.data.data.accounts),
+    staleTime: 60_000,
+  });
+}
+export const useAddYuloBankAccount = () =>
+  useTransactionsWrite((body) => adminApi.addYuloBankAccount(body).then((r) => r.data.data.account));
+export const useMakeYuloBankAccountPrimary = () =>
+  useTransactionsWrite((id) => adminApi.makeYuloBankAccountPrimary(id).then((r) => r.data.data.account));

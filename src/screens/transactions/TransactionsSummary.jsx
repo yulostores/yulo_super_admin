@@ -118,8 +118,8 @@ export default function TransactionsSummary({ from, to }) {
 
   const doSync = async () => {
     try {
-      const r = await sync.mutateAsync(30);
-      toast.success(`${r.synced} Razorpay settlement${r.synced === 1 ? "" : "s"} from the last ${r.days} days brought in.`);
+      const r = await sync.mutateAsync();
+      toast.success(`Synced ${r.payments} payment${r.payments === 1 ? "" : "s"} and ${r.settlements} settlement${r.settlements === 1 ? "" : "s"} from Razorpay since ${formatDate(r.since)}.`);
     } catch (err) {
       toast.error(err, "Could not sync from Razorpay.");
     }
@@ -161,8 +161,8 @@ export default function TransactionsSummary({ from, to }) {
             }
             footer={
               <p className="mt-3 text-[11px] text-muted-foreground">
-                Balances up to the "To" date
-                {cash.opening ? `, counted from the opening balance of ${paiseToRupees(cash.opening.amountPaise)} on ${formatDate(cash.opening.date)}` : ""}.
+                Balances up to the "To" date, counted from{" "}
+                {cash.opening ? `the opening balance of ${paiseToRupees(cash.opening.amountPaise)} on ${formatDate(cash.opening.date)}` : `₹0 on ${formatDate(cash.countedFrom)}`}.
                 {cash.settlementsSyncedAt ? ` Razorpay settlements last synced ${formatDateTime(cash.settlementsSyncedAt)}.` : ""}
               </p>
             }
