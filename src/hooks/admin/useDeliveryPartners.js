@@ -24,8 +24,13 @@ export function useDeliveryPartners(params = {}) {
 export function useDeliveryPartner(id) {
   return useQuery({
     queryKey: partnerKeys.detail(id),
+    // requirementList: which documents this rider must have verified —
+    // [{ type, label, required, source: "default" | "admin", defaultRequired }].
     queryFn: () =>
-      adminApi.getDeliveryPartner(id).then((r) => r.data.data.partner),
+      adminApi.getDeliveryPartner(id).then((r) => ({
+        ...r.data.data.partner,
+        requirementList: r.data.data.documentRequirements ?? null,
+      })),
     enabled: !!id,
   });
 }
@@ -146,6 +151,16 @@ export function useVerifyPartnerDocument(id) {
     mutationFn: ({ docType, status, reason }) =>
       adminApi.verifyPartnerDocument(id, docType, status, reason),
     // A rejection can pause the rider, and either decision changes the review queue.
+    onSuccess: () => qc.invalidateQueries({ queryKey: partnerKeys.all }),
+  });
+}
+
+// Makes documents required or optional for one rider (null = back to the default).
+export function useSetDocumentRequirements(id) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (requirements) => adminApi.setDocumentRequirements(id, requirements),
+    // Can start or clear a re-upload deadline and un-pause the rider.
     onSuccess: () => qc.invalidateQueries({ queryKey: partnerKeys.all }),
   });
 }
