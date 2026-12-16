@@ -7,6 +7,7 @@ import {
   Clock,
   Download,
   FileText,
+  FileCheck2,
   Landmark,
   Mail,
   Package,
@@ -49,6 +50,7 @@ import {
   useVerifyDeliveryPartner,
   useVerifyPartnerDocument,
   useRecordSecurityFee,
+  useSetDocumentRequirements,
 } from "@/hooks/admin/useDeliveryPartners";
 import {
   ACCOUNT_TYPES,
@@ -445,10 +447,135 @@ function isImageDoc(doc) {
   return doc.type === "profile_photo" || IMAGE_EXTENSIONS.includes(ext ?? "");
 }
 
-// The documents that must be verified before approval (client, 2026-12-10). Insurance is optional.
-const REQUIRED_PARTNER_DOCUMENTS = PARTNER_DOCUMENT_TYPES.filter(
-  (d) => d.type !== "insurance_document",
-);
+// Documents required for every rider unless set otherwise for that rider (client, 2026-12-16).
+// The server is the source of truth (GET /admin/delivery-partners/:id → documentRequirements);
+// this is only the fallback while it hasn't said.
+const DEFAULT_REQUIRED_DOCUMENTS = ["aadhar_card", "profile_photo"];
+
+// Required / optional for this rider: the server's list, else the rider's own overrides on top of
+// the default.
+function requirementsOf(partner) {
+  if (partner.requirementList?.length) return partner.requirementList;
+  return PARTNER_DOCUMENT_TYPES.map(({ type, label }) => {
+    const override = partner.documentRequirements?.[type];
+    const defaultRequired = DEFAULT_REQUIRED_DOCUMENTS.includes(type);
+    const set = typeof override === "boolean";
+    return {
+      type,
+      label,
+      required: set ? override : defaultRequired,
+      source: set ? "admin" : "default",
+      defaultRequired,
+    };
+  });
+}
+
+const isRequiredFor = (partner, type) =>
+  requirementsOf(partner).find((r) => r.type === type)?.required ?? false;
+
+// Which documents this rider must have verified to be approved and keep working. Each row is
+// "Default (required / optional)", "Required" or "Optional" for this rider only
+// (PATCH /admin/delivery-partners/:id/document-requirements).
+function DocumentRequirementsPanel({ partnerId, partner }) {
+  const save = useSetDocumentRequirements(partnerId);
+  const confirm = useConfirm();
+  const toast = useToast();
+  const name = partner.fullName ?? "this partner";
+  const rows = requirementsOf(partner);
+  const docOf = (type) => (partner.documents ?? []).find((d) => d.type === type);
+  const approved = partner.verificationStatus === "approved";
+
+  function change(row, value) {
+    const next = value === "default" ? null : value === "required";
+    const current = row.source === "default" ? null : row.required;
+    if (next === current) return;
+    const willRequire = next ?? row.defaultRequired;
+    const label = DOC_LABELS[row.type] ?? row.label ?? row.type;
+    const doc = docOf(row.type);
+    let effect;
+    if (willRequire === row.required) {
+      effect = `Nothing changes for ${name} right now: ${label.toLowerCase()} stays ${willRequire ? "required" : "optional"}.`;
+    } else if (!willRequire) {
+      effect =
+        doc?.status === "rejected" && partner.pausedForDocuments
+          ? `${name} no longer needs a ${label.toLowerCase()}. If it was the only thing keeping them offline, they can go online again straight away.`
+          : `${name} no longer needs a ${label.toLowerCase()} to be approved or to keep working.`;
+    } else if (doc?.status === "rejected" && approved) {
+      effect = `${name}'s ${label.toLowerCase()} was rejected. They keep working, are told, and get 3 working days to upload a new one, or go offline.`;
+    } else if (!doc && approved) {
+      effect = `${name} is already approved and keeps working. Ask them to upload a ${label.toLowerCase()} from Profile > Documents.`;
+    } else {
+      effect = `${name} can't be approved until their ${label.toLowerCase()} is verified.`;
+    }
+    confirm.ask({
+      title: `Make ${label} ${next === null ? `the default (${row.defaultRequired ? "required" : "optional"})` : willRequire ? "required" : "optional"} for ${name}?`,
+      description: effect,
+      confirmLabel: "Save",
+      onConfirm: () =>
+        save.mutateAsync(
+          { [row.type]: next },
+          {
+            onSuccess: (res) =>
+              toast.success(
+                res?.data?.data?.released
+                  ? `Saved. ${name} can go online again.`
+                  : `${label} is now ${willRequire ? "required" : "optional"} for ${name}.`,
+              ),
+            onError: (err) => toast.error(err, "Could not save the document rules."),
+          },
+        ),
+    });
+  }
+
+  return (
+    <Card>
+      <CardHeader className="flex-row items-center gap-2 space-y-0 pb-3">
+        <FileCheck2 className="h-4 w-4 text-brand-orange" />
+        <h2 className="text-base font-bold">Required documents</h2>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <p className="text-sm text-muted-foreground">
+          Required documents must be verified before {name} is approved, and a rejected one
+          has to be replaced within 3 working days. Optional ones never block. Default:
+          Aadhaar and selfie required, the rest optional.
+        </p>
+        <div className="divide-y divide-brand-cream/60 rounded-xl border border-brand-cream/70">
+          {rows.map((row) => {
+            const label = DOC_LABELS[row.type] ?? row.label ?? row.type;
+            const value = row.source === "default" ? "default" : row.required ? "required" : "optional";
+            return (
+              <div key={row.type} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-semibold">{label}</span>
+                  <Badge variant={row.required ? "warn" : "muted"}>
+                    {row.required ? "Required" : "Optional"}
+                  </Badge>
+                </div>
+                <Select
+                  value={value}
+                  onValueChange={(v) => change(row, v)}
+                  disabled={save.isPending}
+                >
+                  <SelectTrigger className="w-[190px]" aria-label={`${label} requirement`}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="default">
+                      Default ({row.defaultRequired ? "required" : "optional"})
+                    </SelectItem>
+                    <SelectItem value="required">Required</SelectItem>
+                    <SelectItem value="optional">Optional</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            );
+          })}
+        </div>
+      </CardContent>
+      {confirm.dialog}
+    </Card>
+  );
+}
 
 const FEE_METHOD_LABEL = {
   online: "Paid in the app",
@@ -563,11 +690,14 @@ function VerificationPanel({ partnerId, partner }) {
   const current = partner.verificationStatus ?? "pending_documents";
   const approved = current === "approved";
   const name = partner.fullName ?? "this partner";
-  // Approval needs every required document verified (the server answers 409 otherwise).
-  // Insurance is optional and never blocks.
-  const notVerified = REQUIRED_PARTNER_DOCUMENTS.filter(
-    ({ type }) => (partner.documents ?? []).find((d) => d.type === type)?.status !== "verified",
-  ).map(({ type }) => {
+  // Approval needs every document required for this rider verified (the server answers 409
+  // otherwise). Optional documents never block.
+  const notVerified = requirementsOf(partner)
+    .filter((r) => r.required)
+    .filter(
+      ({ type }) => (partner.documents ?? []).find((d) => d.type === type)?.status !== "verified",
+    )
+    .map(({ type }) => {
     const doc = (partner.documents ?? []).find((d) => d.type === type);
     return `${DOC_LABELS[type] ?? type} (${doc ? doc.status ?? "pending" : "missing"})`;
   });
@@ -649,7 +779,7 @@ function VerificationPanel({ partnerId, partner }) {
 
         {!approved && notVerified.length ? (
           <p className="rounded-lg bg-status-warn-bg px-3 py-2 text-sm">
-            Verify every document before approving. Still open: {notVerified.join(", ")}.
+            Verify every required document before approving. Still open: {notVerified.join(", ")}.
           </p>
         ) : null}
 
@@ -659,7 +789,7 @@ function VerificationPanel({ partnerId, partner }) {
               type="button"
               size="sm"
               disabled={verify.isPending || notVerified.length > 0}
-              title={notVerified.length ? "Verify every document first" : undefined}
+              title={notVerified.length ? "Verify every required document first" : undefined}
               onClick={askApprove}
               className="gap-1.5 bg-brand-orange text-white hover:brightness-105"
             >
@@ -786,7 +916,7 @@ export default function PartnerDetail() {
   function askDocument(doc, decision) {
     const label = DOC_LABELS[doc.type] ?? doc.type;
     const verifying = decision === "verified";
-    const required = REQUIRED_PARTNER_DOCUMENTS.some((d) => d.type === doc.type);
+    const required = isRequiredFor(partner, doc.type);
     const status = partner.verificationStatus;
     let rejectText = `${name} is told why and has to upload it again.`;
     if (!required) {
@@ -932,6 +1062,7 @@ export default function PartnerDetail() {
       </Card>
 
       <VerificationPanel partnerId={id} partner={partner} />
+      <DocumentRequirementsPanel partnerId={id} partner={partner} />
       <SecurityFeePanel partnerId={id} partner={partner} />
       <PayoutDetails partnerId={id} partnerName={partner.fullName} />
       <DeliveryAssignments partnerId={id} partnerName={partner.fullName} />
@@ -1194,6 +1325,9 @@ export default function PartnerDetail() {
               </span>
               <p className="mt-2 text-sm font-semibold">
                 {DOC_LABELS[doc.type] ?? doc.type}
+              </p>
+              <p className="text-[11px] font-semibold text-muted-foreground">
+                {isRequiredFor(partner, doc.type) ? "Required" : "Optional"}
               </p>
               <p className="truncate text-xs text-muted-foreground">
                 {fileNameOf(doc.url) ?? "—"}

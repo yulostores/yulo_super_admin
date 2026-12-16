@@ -32,6 +32,7 @@ vi.mock("@/hooks/admin/useDeliveryPartners", () => ({
   useVerifyDeliveryPartner: () => m.verify,
   useVerifyPartnerDocument: () => m.verifyDoc,
   useRecordSecurityFee: () => m.recordFee,
+  useSetDocumentRequirements: () => m.setReqs,
   useMarkPayoutsPaid: () => m.markPaid,
   useDocumentReviewSummary: () => ({
     data: { toCheck: 1, rejected: 1, attention: 2, expiringSoon: 0 },
@@ -52,6 +53,7 @@ beforeEach(() => {
     "verifyDoc",
     "markPaid",
     "recordFee",
+    "setReqs",
   ])
     m[k] = mockMutation();
   m.partner = {
@@ -101,21 +103,63 @@ describe("Delivery partner — KYC approve", () => {
     m.partner.documents = docs();
   });
 
-  it("can't approve until every required document is verified (insurance optional)", async () => {
-    m.partner.documents = docs({ insurance_document: "rejected" }).filter(
-      (d) => d.type !== "vehicle_rc",
+  it("can't approve until every required document is verified (default: Aadhaar + selfie)", async () => {
+    m.partner.documents = docs({ profile_photo: "pending" }).filter(
+      (d) => d.type !== "aadhar_card",
     );
     renderDetail();
     expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
     expect(
-      screen.getByText(/Still open: Vehicle RC \(missing\)\./),
+      screen.getByText(
+        /Still open: Aadhaar Card \(missing\), Profile Photo \(pending\)\./,
+      ),
     ).toBeInTheDocument();
   });
 
-  it("insurance alone doesn't block approval", () => {
-    m.partner.documents = docs({ insurance_document: "rejected" });
+  it("optional documents (licence, RC, insurance by default) don't block approval", () => {
+    m.partner.documents = docs({
+      insurance_document: "rejected",
+      driving_license: "rejected",
+    }).filter((d) => d.type !== "vehicle_rc");
     renderDetail();
     expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
+  });
+
+  it("follows the rider's own rules: a licence made required blocks approval", () => {
+    m.partner.documents = docs({ driving_license: "rejected" });
+    m.partner.requirementList = DOC_TYPES.map((type) => ({
+      type,
+      label: type,
+      required: ["aadhar_card", "profile_photo", "driving_license"].includes(type),
+      source: type === "driving_license" ? "admin" : "default",
+      defaultRequired: ["aadhar_card", "profile_photo"].includes(type),
+    }));
+    renderDetail();
+    expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
+    expect(
+      screen.getByText(/Still open: Driving License \(rejected\)\./),
+    ).toBeInTheDocument();
+  });
+
+  it("required documents panel saves a per-rider choice only after confirm", async () => {
+    const user = userEvent.setup();
+    m.partner.verificationStatus = "approved";
+    m.partner.documents = docs({ driving_license: "rejected" });
+    renderDetail();
+    await user.click(
+      screen.getByRole("combobox", { name: "Driving License requirement" }),
+    );
+    await user.click(screen.getByRole("option", { name: "Required" }));
+    expect(m.setReqs.mutateAsync).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("alertdialog", {
+      name: "Make Driving License required for Ravi Kumar?",
+    });
+    expect(within(dialog).getByText(/3 working days/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(m.setReqs.mutateAsync).toHaveBeenCalledWith(
+      { driving_license: true },
+      expect.any(Object),
+    );
   });
 
   it("approves only after confirm", async () => {
@@ -205,9 +249,9 @@ describe("Delivery partner — document review", () => {
     m.partner.documents = docs();
     renderDetail();
     const rejectButtons = screen.getAllByTitle("Reject");
-    await user.click(rejectButtons[2]); // vehicle RC
+    await user.click(rejectButtons[0]); // Aadhaar (required by default)
     const dialog = screen.getByRole("alertdialog", {
-      name: "Reject Ravi Kumar's Vehicle RC?",
+      name: "Reject Ravi Kumar's Aadhaar Card?",
     });
     expect(
       within(dialog).getByText(/keeps working, with 3 working days/),
@@ -216,13 +260,13 @@ describe("Delivery partner — document review", () => {
       name: "Reject document",
     });
     expect(confirm).toBeDisabled();
-    await user.type(within(dialog).getByRole("textbox"), "RC unreadable");
+    await user.type(within(dialog).getByRole("textbox"), "Number unreadable");
     await user.click(confirm);
     expect(m.verifyDoc.mutateAsync).toHaveBeenCalledWith(
       {
-        docType: "vehicle_rc",
+        docType: "aadhar_card",
         status: "rejected",
-        reason: "RC unreadable",
+        reason: "Number unreadable",
       },
       expect.any(Object),
     );
