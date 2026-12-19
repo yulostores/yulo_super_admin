@@ -32,6 +32,7 @@ vi.mock("@/hooks/admin/useDeliveryPartners", () => ({
   useVerifyDeliveryPartner: () => m.verify,
   useVerifyPartnerDocument: () => m.verifyDoc,
   useRecordSecurityFee: () => m.recordFee,
+  useSetSecurityFeeWaiver: () => m.setWaiver,
   useSetDocumentRequirements: () => m.setReqs,
   useMarkPayoutsPaid: () => m.markPaid,
   useDocumentReviewSummary: () => ({
@@ -53,6 +54,7 @@ beforeEach(() => {
     "verifyDoc",
     "markPaid",
     "recordFee",
+    "setWaiver",
     "setReqs",
   ])
     m[k] = mockMutation();
@@ -315,5 +317,42 @@ describe("Delivery partner — food safety fee", () => {
     expect(
       screen.queryByRole("button", { name: "Record payment" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("bypasses the fee only after confirm, without recording a payment", async () => {
+    const user = userEvent.setup();
+    renderDetail();
+    await user.click(screen.getByRole("button", { name: "Bypass fee" }));
+    expect(m.setWaiver.mutateAsync).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("alertdialog", {
+      name: "Bypass the food safety fee for Ravi Kumar?",
+    });
+    await user.click(within(dialog).getByRole("button", { name: "Bypass fee" }));
+    expect(m.setWaiver.mutateAsync).toHaveBeenCalledWith(true, expect.any(Object));
+    expect(m.recordFee.mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("shows a bypassed fee as waived, and can remove the bypass", async () => {
+    const user = userEvent.setup();
+    m.partner.securityFee = {
+      status: "waived",
+      waivedAt: "2026-12-20T05:00:00Z",
+      waivedBy: { _id: "a1", name: "Asha" },
+    };
+    renderDetail();
+    expect(screen.getByText("Waived")).toBeInTheDocument();
+    expect(screen.queryByText("Paid")).not.toBeInTheDocument();
+    expect(screen.getByText(/Bypassed by Asha/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Record payment" }),
+    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Remove bypass" }));
+    const dialog = screen.getByRole("alertdialog", {
+      name: "Ask Ravi Kumar for the food safety fee again?",
+    });
+    await user.click(
+      within(dialog).getByRole("button", { name: "Remove bypass" }),
+    );
+    expect(m.setWaiver.mutateAsync).toHaveBeenCalledWith(false, expect.any(Object));
   });
 });

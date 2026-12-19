@@ -50,6 +50,7 @@ import {
   useVerifyDeliveryPartner,
   useVerifyPartnerDocument,
   useRecordSecurityFee,
+  useSetSecurityFeeWaiver,
   useSetDocumentRequirements,
 } from "@/hooks/admin/useDeliveryPartners";
 import {
@@ -586,12 +587,15 @@ const FEE_METHOD_LABEL = {
 
 // The ₹1,000 food safety fee: unpaid riders can't go online. Paid in the app, or recorded here
 // when the rider paid in cash / UPI / bank transfer (POST /admin/delivery-partners/:id/security-fee).
+// Bypassing it for a trusted rider is a separate "Waived" state: no payment is recorded.
 function SecurityFeePanel({ partnerId, partner }) {
   const record = useRecordSecurityFee(partnerId);
+  const setWaiver = useSetSecurityFeeWaiver(partnerId);
   const confirm = useConfirm();
   const toast = useToast();
   const fee = partner.securityFee ?? {};
   const paid = fee.status === "paid";
+  const waived = fee.status === "waived";
   const name = partner.fullName ?? "this partner";
   const [method, setMethod] = useState("cash");
   const [reference, setReference] = useState("");
@@ -611,6 +615,31 @@ function SecurityFeePanel({ partnerId, partner }) {
         ),
     });
 
+  const askWaive = () =>
+    confirm.ask({
+      title: `Bypass the food safety fee for ${name}?`,
+      description: `${name} will not have to pay the ₹1,000 and can go online once approved. No payment is recorded, so it will not count as money received. You can undo this later.`,
+      confirmLabel: "Bypass fee",
+      onConfirm: () =>
+        setWaiver.mutateAsync(true, {
+          onSuccess: () => toast.success(`Fee bypassed for ${name}.`),
+          onError: (err) => toast.error(err, "Could not bypass the fee."),
+        }),
+    });
+
+  const askUndoWaiver = () =>
+    confirm.ask({
+      title: `Ask ${name} for the food safety fee again?`,
+      description: `The ₹1,000 will be due again. If ${name} is online they go offline, and they can't take new orders until it is paid. A delivery in progress can still be finished.`,
+      confirmLabel: "Remove bypass",
+      tone: "danger",
+      onConfirm: () =>
+        setWaiver.mutateAsync(false, {
+          onSuccess: () => toast.success(`${name} has to pay the fee again.`),
+          onError: (err) => toast.error(err, "Could not remove the bypass."),
+        }),
+    });
+
   return (
     <Card>
       <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
@@ -618,7 +647,9 @@ function SecurityFeePanel({ partnerId, partner }) {
           <Wallet className="h-4 w-4 text-brand-orange" />
           Food safety fee
         </h2>
-        <Badge variant={paid ? "ok" : "danger"}>{paid ? "Paid" : "Unpaid"}</Badge>
+        <Badge variant={paid ? "ok" : waived ? "warn" : "danger"}>
+          {paid ? "Paid" : waived ? "Waived" : "Unpaid"}
+        </Badge>
       </CardHeader>
       <CardContent className="space-y-3">
         {paid ? (
@@ -629,6 +660,23 @@ function SecurityFeePanel({ partnerId, partner }) {
             {fee.reference ? ` · Ref ${fee.reference}` : ""}
             {fee.razorpayPaymentId ? ` · ${fee.razorpayPaymentId}` : ""}
           </p>
+        ) : waived ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted-foreground">
+              Bypassed{fee.waivedBy?.name ? ` by ${fee.waivedBy.name}` : ""}
+              {fee.waivedAt ? ` · ${formatDateTime(fee.waivedAt)}` : ""}. {name}{" "}
+              can work without paying, and no payment is recorded.
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={setWaiver.isPending}
+              onClick={askUndoWaiver}
+            >
+              Remove bypass
+            </Button>
+          </div>
         ) : (
           <>
             <p className="text-sm text-muted-foreground">
@@ -669,6 +717,20 @@ function SecurityFeePanel({ partnerId, partner }) {
                 className="bg-brand-orange text-white hover:brightness-105"
               >
                 Record payment
+              </Button>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-brand-cream/60 pt-3">
+              <p className="text-sm text-muted-foreground">
+                Trusted rider? Let {name} work without paying.
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={setWaiver.isPending}
+                onClick={askWaive}
+              >
+                Bypass fee
               </Button>
             </div>
           </>
