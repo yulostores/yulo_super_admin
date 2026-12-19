@@ -182,6 +182,12 @@ export const adminApi = {
   listDeliveryPartners: (params = {}) =>
     client.get("/admin/delivery-partners", { params }),
   getDeliveryPartner: (id) => client.get(`/admin/delivery-partners/${id}`),
+  // The rider app's training videos (YouTube links).
+  listTrainingVideos: () => client.get("/admin/delivery-partners/training-videos"),
+  addTrainingVideo: (body) => client.post("/admin/delivery-partners/training-videos", body),
+  updateTrainingVideo: (id, body) => client.patch(`/admin/delivery-partners/training-videos/${id}`, body),
+  removeTrainingVideo: (id) => client.delete(`/admin/delivery-partners/training-videos/${id}`),
+  reorderTrainingVideos: (ids) => client.put("/admin/delivery-partners/training-videos/order", { ids }),
   createDeliveryPartner: (formData) =>
     client.post("/admin/delivery-partners", formData, {
       headers: { "Content-Type": "multipart/form-data" },
