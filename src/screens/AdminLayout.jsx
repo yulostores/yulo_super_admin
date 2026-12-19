@@ -8,6 +8,7 @@ import {
   Bell,
   Briefcase,
   CalendarCheck,
+  CirclePlay,
   ChevronDown,
   CreditCard,
   Headset,
@@ -71,6 +72,8 @@ const NAV = [
   { to: "/delivery-partners", label: "Delivery Partners", icon: Truck },
   // Rider documents uploaded and not checked yet; the badge counts them.
   { to: "/delivery-partners/documents", label: "Documents to check", icon: FileCheck, countKey: "riderDocuments" },
+  // YouTube videos riders watch in the app.
+  { to: "/delivery-partners/training", label: "Training videos", icon: CirclePlay },
   { to: "/tickets", label: "Support & Tickets", icon: Headset },
   // Applications from the careers portal (yulo_careers).
   { to: "/job-applications", label: "Job Applications", icon: Briefcase },

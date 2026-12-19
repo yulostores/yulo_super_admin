@@ -25,6 +25,7 @@ import PartnersList from "./screens/deliveryPartners/PartnersList";
 import PartnerDetail from "./screens/deliveryPartners/PartnerDetail";
 import PartnerCreate from "./screens/deliveryPartners/PartnerCreate";
 import DocumentsToCheck from "./screens/deliveryPartners/DocumentsToCheck";
+import TrainingVideos from "./screens/deliveryPartners/TrainingVideos";
 import TicketsList from "./screens/tickets/TicketsList";
 import TicketDetail from "./screens/tickets/TicketDetail";
 import PayoutsPage from "./screens/payouts/PayoutsPage";
@@ -270,6 +271,14 @@ export default function App() {
         element={
           <AdminRoute>
             <DocumentsToCheck />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/delivery-partners/training"
+        element={
+          <AdminRoute>
+            <TrainingVideos />
           </AdminRoute>
         }
       />
