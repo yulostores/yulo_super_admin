@@ -174,6 +174,17 @@ export function useRecordSecurityFee(id) {
   });
 }
 
+// Bypasses the food safety fee for a trusted rider (true), or makes it due again (false).
+export function useSetSecurityFeeWaiver(id) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (waived) =>
+      waived ? adminApi.waiveSecurityFee(id) : adminApi.undoSecurityFeeWaiver(id),
+    // Undoing it can also take the rider offline.
+    onSuccess: () => qc.invalidateQueries({ queryKey: partnerKeys.all }),
+  });
+}
+
 // The "Documents to check" page.
 export function useDocumentReviewQueue() {
   return useQuery({

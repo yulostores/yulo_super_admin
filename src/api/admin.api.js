@@ -239,6 +239,11 @@ export const adminApi = {
   // ₹1,000 food safety fee paid outside the app: { method: cash | upi | bank_transfer, reference?, note? }.
   recordSecurityFee: (id, body) =>
     client.post(`/admin/delivery-partners/${id}/security-fee`, body),
+  // Let a trusted rider work without paying the fee, or undo that.
+  waiveSecurityFee: (id) =>
+    client.post(`/admin/delivery-partners/${id}/security-fee/waiver`),
+  undoSecurityFeeWaiver: (id) =>
+    client.delete(`/admin/delivery-partners/${id}/security-fee/waiver`),
   // { aadhar_card: true | false | null, … } — required / optional / back to the default.
   setDocumentRequirements: (id, requirements) =>
     client.patch(`/admin/delivery-partners/${id}/document-requirements`, {
