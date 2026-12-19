@@ -237,7 +237,7 @@ function PayoutDetails({ partnerId, partnerName }) {
               </div>
             ) : (
               <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {/* Gross = base + distance pay; tips are the customers', passed through in
+                {/* Gross = base + distance pay + distance incentive; tips are the customers', passed through in
                     full — so Net Payable = gross + tips + incentives − deductions adds up here. */}
                 <ReadOnlyField
                   label="Base Pay"
@@ -248,6 +248,10 @@ function PayoutDetails({ partnerId, partnerName }) {
                   value={formatPrice(payout.distancePay)}
                 />
                 <ReadOnlyField
+                  label="Distance Incentive"
+                  value={formatPrice(payout.distanceIncentive ?? 0)}
+                />
+                <ReadOnlyField
                   label="Gross Earnings"
                   value={formatPrice(payout.grossEarnings)}
                 />
@@ -256,7 +260,7 @@ function PayoutDetails({ partnerId, partnerName }) {
                   value={formatPrice(payout.tips)}
                 />
                 <ReadOnlyField
-                  label="Incentives"
+                  label="Incentives (added by hand)"
                   value={formatPrice(payout.incentives)}
                 />
                 <ReadOnlyField

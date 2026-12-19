@@ -271,7 +271,7 @@ export default function WeeklyReport() {
       <Card>
         <CardHeader className="pb-2">
           <h2 className="text-base font-bold">Delivery partners</h2>
-          <p className="text-xs text-muted-foreground">Deliveries completed this week: pay per delivery + distance pay + tips (100% theirs), ± adjustments.</p>
+          <p className="text-xs text-muted-foreground">Deliveries completed this week: pay per delivery + distance pay and incentive + tips (100% theirs), ± adjustments.</p>
         </CardHeader>
         <CardContent className="p-0">
           <Table>
@@ -296,7 +296,7 @@ export default function WeeklyReport() {
                     {r.rider.phone ? <p className="text-xs text-muted-foreground">{r.rider.phone}</p> : null}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">{r.deliveries}</TableCell>
-                  <TableCell className="text-right tabular-nums">{paise(r.basePayPaise + r.distancePayPaise)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{paise(r.basePayPaise + r.distancePayPaise + (r.distanceIncentivePaise ?? 0))}</TableCell>
                   <TableCell className="text-right tabular-nums">{paise(r.tipsPaise)}</TableCell>
                   <TableCell className="text-right tabular-nums">
                     {r.incentivesPaise - r.deductionsPaise ? paise(r.incentivesPaise - r.deductionsPaise) : "—"}
