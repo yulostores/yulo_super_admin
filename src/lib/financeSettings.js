@@ -218,10 +218,19 @@ export const FINANCE_FIELD_GROUPS = [
       },
       {
         key: "riderPerKmRate",
-        label: "Per km beyond that",
+        label: "Normal rate per km beyond that",
         kind: "paise",
         describe: (s) =>
           `Beyond that: ${rupees(s.riderPerKmRate)} per km. Tips go 100% to the rider.`,
+      },
+      {
+        key: "riderIncentivePerKmRate",
+        label: "Incentive per km beyond that (0 = off)",
+        kind: "paise",
+        describe: (s) =>
+          s.riderIncentivePerKmRate
+            ? `Distance incentive: ${rupees(s.riderIncentivePerKmRate)} more per km after the first ${km(s.riderBaseKm)}, paid by Yulo.`
+            : "Distance incentive: off.",
       },
     ],
   },
